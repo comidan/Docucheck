@@ -1,0 +1,92 @@
+name: jira-sync
+
+# Manda a Jira (space Banking) gli eventi di PR e CI tramite il trigger "Incoming webhook" di Jira Automation.
+# Sostituisce i trigger DevOps finché GitHub for Atlassian non è collegato a questo repository (flow 6 e 9).
+#
+# Secret richiesti (Settings → Secrets and variables → Actions):
+#   JIRA_WEBHOOK_URL     URL del trigger Incoming webhook
+#   JIRA_WEBHOOK_SECRET  secret dello stesso trigger
+#
+# Payload inviato:
+#   {"issues":["BANK-12"], "event":"pr_opened|pr_merged|pr_closed|build_failed|build_successful",
+#    "pr":{"number":7,"url":"...","title":"...","author":"..."}, "run_url":"..."}
+# La chiave Jira viene cercata nel titolo della PR, nel nome del branch, nella descrizione
+# e infine nel titolo della issue GitHub collegata ("Fixes #n").
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, closed]
+  workflow_run:
+    workflows: ["ci"]
+    types: [completed]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  notify-jira:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' || github.event.workflow_run.event == 'pull_request'
+    steps:
+      - name: Raccogli PR ed evento
+        id: info
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_ACTION: ${{ github.event.action }}
+          PR_MERGED: ${{ github.event.pull_request.merged }}
+          PR_NUMBER_EVENT: ${{ github.event.pull_request.number }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            PR="$PR_NUMBER_EVENT"
+            case "$PR_ACTION" in
+              closed) if [ "$PR_MERGED" = "true" ]; then EVENT=pr_merged; else EVENT=pr_closed; fi ;;
+              *) EVENT=pr_opened ;;
+            esac
+            RUN=""
+          else
+            OWNER="${REPO%%/*}"
+            PR=$(gh api "repos/$REPO/pulls?state=open&head=$OWNER:$RUN_BRANCH" -q '.[0].number // empty')
+            if [ -z "$PR" ]; then echo "Nessuna PR aperta per $RUN_BRANCH"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+            case "$RUN_CONCLUSION" in
+              success) EVENT=build_successful ;;
+              failure) EVENT=build_failed ;;
+              *) echo "Esito CI $RUN_CONCLUSION ignorato"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
+            esac
+            RUN="$RUN_URL"
+          fi
+
+          gh api "repos/$REPO/pulls/$PR" > pr.json
+          KEY_RE='[A-Z][A-Z0-9]+-[0-9]+'
+          KEY=$( { jq -r '.title' pr.json; jq -r '.head.ref' pr.json; jq -r '.body // ""' pr.json; } | grep -oE "$KEY_RE" | grep -v '^SC-' | head -n1 || true)
+          if [ -z "$KEY" ]; then
+            ISSUE=$(jq -r '.body // ""' pr.json | grep -oiE '(fixes|closes|resolves) #[0-9]+' | grep -oE '[0-9]+' | head -n1 || true)
+            if [ -n "$ISSUE" ]; then
+              KEY=$(gh api "repos/$REPO/issues/$ISSUE" -q '.title' | grep -oE "$KEY_RE" | grep -v '^SC-' | head -n1 || true)
+            fi
+          fi
+          if [ -z "$KEY" ]; then echo "Nessuna chiave Jira trovata nella PR #$PR"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+
+          jq -n --arg key "$KEY" --arg event "$EVENT" --arg run "$RUN" --slurpfile pr pr.json \
+            '{issues: [$key], event: $event, run_url: $run,
+              pr: {number: $pr[0].number, url: $pr[0].html_url, title: $pr[0].title, author: $pr[0].user.login}}' > payload.json
+          cat payload.json
+
+      - name: Invia a Jira
+        if: steps.info.outputs.skip != 'true'
+        env:
+          JIRA_WEBHOOK_URL: ${{ secrets.JIRA_WEBHOOK_URL }}
+          JIRA_WEBHOOK_SECRET: ${{ secrets.JIRA_WEBHOOK_SECRET }}
+        run: |
+          if [ -z "$JIRA_WEBHOOK_URL" ]; then echo "Secret JIRA_WEBHOOK_URL mancante: niente da inviare"; exit 0; fi
+          curl -sS --fail-with-body -X POST "$JIRA_WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -H "X-Automation-Webhook-Token: $JIRA_WEBHOOK_SECRET" \
+            --data @payload.json
