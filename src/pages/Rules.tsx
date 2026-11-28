@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Plus, Sparkles, Settings } from 'lucide-react';
+import { Sparkles, Settings } from 'lucide-react';
 import { mockDocuments } from '@/mock/documents';
 import PageHeader from '@/components/layout/PageHeader';
 import RuleConfigDialog from '@/components/RuleConfigDialog';
