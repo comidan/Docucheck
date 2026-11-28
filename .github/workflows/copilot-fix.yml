@@ -1,0 +1,61 @@
+name: copilot-fix
+
+# Flow 9: quando la CI fallisce su una PR aperta da Copilot, chiede a Copilot di correggere
+# sulla stessa PR con un commento @copilot e l'estratto del log. Dopo 2 tentativi passa la PR a una persona.
+# Richiede il secret COPILOT_FIX_PAT: token di un utente con accesso in scrittura
+# (Copilot può ignorare i commenti scritti dal bot di GitHub Actions).
+# Nota: i workflow su workflow_run partono solo dalla versione presente sul branch principale.
+
+on:
+  workflow_run:
+    workflows: ["ci"]
+    types: [completed]
+
+permissions:
+  actions: read
+  pull-requests: write
+
+jobs:
+  ask-copilot:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      REPO: ${{ github.repository }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - name: Trova PR, autore e tentativi
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.COPILOT_FIX_PAT }}
+        run: |
+          PR=$(gh pr list -R "$REPO" --head "$BRANCH" --json number -q '.[0].number')
+          if [ -z "$PR" ]; then echo "Nessuna PR per $BRANCH"; exit 0; fi
+          AUTHOR=$(gh pr view "$PR" -R "$REPO" --json author -q '.author.login')
+          ATTEMPTS=$(gh pr view "$PR" -R "$REPO" --json comments -q '[.comments[].body | select(startswith("@copilot [auto-fix]"))] | length')
+          echo "pr=$PR" >> "$GITHUB_OUTPUT"
+          echo "author=$AUTHOR" >> "$GITHUB_OUTPUT"
+          echo "attempts=$ATTEMPTS" >> "$GITHUB_OUTPUT"
+
+      - name: Chiedi la correzione a Copilot
+        if: steps.pr.outputs.pr != '' && contains(steps.pr.outputs.author, 'copilot') && steps.pr.outputs.attempts < 2
+        env:
+          GH_TOKEN: ${{ secrets.COPILOT_FIX_PAT }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          PR: ${{ steps.pr.outputs.pr }}
+        run: |
+          gh run view "$RUN_ID" -R "$REPO" --log-failed | tail -n 80 > failed.log
+          {
+            echo "@copilot [auto-fix] La CI è fallita. Correggi su questa stessa PR seguendo .github/copilot-instructions.md. Estratto del log:"
+            echo '```'
+            cat failed.log
+            echo '```'
+          } > body.md
+          gh pr comment "$PR" -R "$REPO" --body-file body.md
+
+      - name: Passa la PR a una persona
+        if: steps.pr.outputs.pr != '' && contains(steps.pr.outputs.author, 'copilot') && steps.pr.outputs.attempts >= 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pr.outputs.pr }}
+        run: |
+          gh pr comment "$PR" -R "$REPO" --body "Due tentativi automatici falliti: serve uno sviluppatore."
