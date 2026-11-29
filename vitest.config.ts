@@ -10,5 +10,11 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.spec.ts', 'src/**/*.spec.ts'],
     environment: 'node',
+    coverage: {
+      provider: 'v8',
+      include: ['src/lib/**', 'src/components/**', 'src/pages/**'],
+      exclude: ['src/components/ui/**'],
+      reporter: ['text-summary', 'json-summary', 'html'],
+    },
   },
 });
