@@ -6,6 +6,7 @@ import ConfidenceBar from '@/components/ConfidenceBar';
 import DocumentTypeBadge from '@/components/DocumentTypeBadge';
 import EmptyState from '@/components/EmptyState';
 import EsitoBadge from '@/components/EsitoBadge';
+import LowConfidenceAlert from '@/components/LowConfidenceAlert';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
 import PageHeader from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -367,8 +368,11 @@ export default function Documents() {
                             {formatDate(doc.dataElaborazione)}
                           </TableCell>
                           <TableCell>
-                            <div className="w-20">
-                              <ConfidenceBar confidence={doc.docuflowConfidence} />
+                            <div className="space-y-1">
+                              <div className="w-20">
+                                <ConfidenceBar confidence={doc.docuflowConfidence} />
+                              </div>
+                              <LowConfidenceAlert confidence={doc.docuflowConfidence} />
                             </div>
                           </TableCell>
                           <TableCell>
