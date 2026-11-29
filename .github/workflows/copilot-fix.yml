@@ -34,10 +34,15 @@ jobs:
           ATTEMPTS=$(gh pr view "$PR" -R "$REPO" --json comments -q '[.comments[].body | select(startswith("@copilot [auto-fix]"))] | length')
           echo "pr=$PR" >> "$GITHUB_OUTPUT"
           echo "author=$AUTHOR" >> "$GITHUB_OUTPUT"
+          # Le PR del Copilot cloud agent possono risultare create dall'utente che l'ha assegnato:
+          # le riconosciamo dal branch copilot/... oppure dall'autore.
+          case "$BRANCH" in copilot/*) IS_COPILOT=true ;; *) IS_COPILOT=false ;; esac
+          if echo "$AUTHOR" | grep -qi copilot; then IS_COPILOT=true; fi
+          echo "is_copilot=$IS_COPILOT" >> "$GITHUB_OUTPUT"
           echo "attempts=$ATTEMPTS" >> "$GITHUB_OUTPUT"
 
       - name: Chiedi la correzione a Copilot
-        if: steps.pr.outputs.pr != '' && contains(steps.pr.outputs.author, 'copilot') && steps.pr.outputs.attempts < 2
+        if: steps.pr.outputs.pr != '' && steps.pr.outputs.is_copilot == 'true' && steps.pr.outputs.attempts < 2
         env:
           GH_TOKEN: ${{ secrets.COPILOT_FIX_PAT }}
           RUN_ID: ${{ github.event.workflow_run.id }}
@@ -53,7 +58,7 @@ jobs:
           gh pr comment "$PR" -R "$REPO" --body-file body.md
 
       - name: Passa la PR a una persona
-        if: steps.pr.outputs.pr != '' && contains(steps.pr.outputs.author, 'copilot') && steps.pr.outputs.attempts >= 2
+        if: steps.pr.outputs.pr != '' && steps.pr.outputs.is_copilot == 'true' && steps.pr.outputs.attempts >= 2
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ steps.pr.outputs.pr }}
