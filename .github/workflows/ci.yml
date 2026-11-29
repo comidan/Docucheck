@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -20,8 +22,24 @@ jobs:
       - run: npm ci
       - name: Build (type check + Vite)
         run: npm run build
-      - name: Test (specs Gherkin in specs/ via vitest-cucumber)
-        run: npm test
+      - name: Test con copertura (specifiche Gherkin in specs/ via vitest-cucumber)
+        run: npm run test:coverage
+      - name: Qualità di specifiche, test e documentazione
+        run: npm run check:quality
+      - name: Copertura dei file toccati
+        if: github.event_name == 'pull_request'
+        run: |
+          BASE="origin/${{ github.base_ref }}...HEAD"
+          NEW=$(git diff --name-only --diff-filter=A "$BASE")
+          MODIFIED=$(git diff --name-only --diff-filter=M "$BASE")
+          node scripts/coverage-report.mjs --new $NEW --modified $MODIFIED >> "$GITHUB_STEP_SUMMARY"
+      - name: Report di copertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: ignore
       # Il lint ha errori preesistenti nel codice: per ora non blocca la CI.
       - name: Lint (non bloccante)
         run: npm run lint
