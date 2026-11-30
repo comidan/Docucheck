@@ -18,6 +18,7 @@ vi.mock('react', async (importOriginal) => {
 
 const feature = await loadFeature('specs/BAN-43.feature');
 const render = () => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Documents)));
+const resetButton = (html: string) => html.match(/<button\b[^>]*>(?:(?!<\/button>)[\s\S])*?Pulisci Filtri<\/button>/)?.[0] ?? '';
 const reset = () => useFilterStore.getState().reset();
 const setFilters = (esito: Esito | null, searchQuery: string) => {
   useFilterStore.setState({ esito, searchQuery });
@@ -40,7 +41,8 @@ describeFeature(feature, ({ Scenario, ScenarioOutline }) => {
     Given('un filtro esito è attivo', () => setFilters('warning', ''));
     When("l'operatore visualizza i filtri", () => { html = render(); });
     Then('il pulsante Pulisci Filtri è visibile e abilitato', () => {
-      expect(html).toMatch(/<button(?![^>]*disabled)[^>]*>[\s\S]*?Pulisci Filtri<\/button>/);
+      expect(resetButton(html)).not.toBe('');
+      expect(resetButton(html)).not.toMatch(/\sdisabled(?:=|\s|>)/);
     });
   });
 
@@ -92,7 +94,10 @@ describeFeature(feature, ({ Scenario, ScenarioOutline }) => {
     Given('tutti i filtri e la ricerca sono vuoti', expectEmptyFilters);
     When("l'operatore visualizza i filtri", () => { html = render(); });
     Then('Pulisci Filtri è un pulsante nativo abilitato con etichetta esplicita', () => {
-      expect(html).toMatch(/<button(?![^>]*disabled)[^>]*type="button"[^>]*>[\s\S]*?Pulisci Filtri<\/button>/);
+      const button = resetButton(html);
+      expect(button).toContain('type="button"');
+      expect(button).not.toMatch(/\sdisabled(?:=|\s|>)/);
+      expect(button).toMatch(/<svg[^>]*aria-hidden="true"/);
     });
   });
 

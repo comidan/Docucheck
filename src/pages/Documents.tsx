@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
 
@@ -103,6 +103,8 @@ export default function Documents() {
   const [searchInput, setSearchInput] = useState(searchQuery);
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
+  const lastWrittenParams = useRef<string | null>(null);
+  const applyingUrl = useRef(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setIsLoading(false), LOADING_DELAY_MS);
@@ -122,6 +124,12 @@ export default function Documents() {
   }, [searchQuery]);
 
   useEffect(() => {
+    if (lastWrittenParams.current === searchParams.toString()) {
+      lastWrittenParams.current = null;
+      return;
+    }
+
+    applyingUrl.current = true;
     const urlTipo = searchParams.get('tipo') as TipoDocumento | null;
     const urlPeriodo = searchParams.get('periodo');
     const urlEsito = searchParams.get('esito') as Esito | null;
@@ -135,6 +143,11 @@ export default function Documents() {
   }, [searchParams, setEsito, setPeriodo, setSearchQuery, setTipo]);
 
   useEffect(() => {
+    if (applyingUrl.current) {
+      applyingUrl.current = false;
+      return;
+    }
+
     const nextParams = new URLSearchParams();
 
     if (tipo) nextParams.set('tipo', tipo);
@@ -146,6 +159,7 @@ export default function Documents() {
     const nextParamsString = nextParams.toString();
 
     if (currentParamsString !== nextParamsString) {
+      lastWrittenParams.current = nextParamsString;
       setSearchParams(nextParams, { replace: true });
     }
   }, [tipo, periodo, esito, searchQuery, searchParams, setSearchParams]);
@@ -284,19 +298,15 @@ export default function Documents() {
                 </SelectContent>
               </Select>
 
-              {activeFilters ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleResetFilters}
-                  className="gap-2"
-                >
-                  <X className="h-4 w-4" />
-                  Ripristina Filtri
-                </Button>
-              ) : (
-                <div />
-              )}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleResetFilters}
+                className="gap-2"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+                Pulisci Filtri
+              </Button>
             </div>
 
             <div className="mt-4 flex flex-col gap-1 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
@@ -313,7 +323,7 @@ export default function Documents() {
                 action={
                   activeFilters
                     ? {
-                        label: 'Ripristina Filtri',
+                        label: 'Pulisci Filtri',
                         onClick: handleResetFilters,
                       }
                     : undefined
