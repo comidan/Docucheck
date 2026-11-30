@@ -34,7 +34,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import type { DocumentRecord, Esito, TipoDocumento } from '@/lib/types';
-import { filterDocuments } from '@/lib/document-filters';
+import { detailUrl, filterDocuments, readFilters, updateFilters } from '@/lib/document-filters';
 import { formatDate } from '@/lib/utils';
 import { mockDocuments } from '@/mock/documents';
 
@@ -89,12 +89,9 @@ const getDocumentRulesStats = (doc: DocumentRecord) => {
 
 export default function Documents() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const periodo = searchParams.get('periodo');
-  const tipo = searchParams.get('tipo') as TipoDocumento | null;
+  const { periodo, tipo, search } = readFilters(searchParams);
   const esito = searchParams.get('esito');
-  const searchQuery = searchParams.get('search') ?? '';
-
-  const [searchInput, setSearchInput] = useState(searchQuery.slice(0, 255));
+  const [searchQuery, setSearchQuery] = useState(search.slice(0, 255));
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -104,31 +101,12 @@ export default function Documents() {
   }, []);
 
   useEffect(() => {
-    if (searchInput === searchQuery) return;
     const timer = window.setTimeout(() => {
-      setSearchParams((current) => {
-        const next = new URLSearchParams(current);
-        if (searchInput) next.set('search', searchInput);
-        else next.delete('search');
-        return next;
-      }, { replace: true });
+      setSearchQuery(search.slice(0, 255));
     }, SEARCH_DEBOUNCE_MS);
 
     return () => window.clearTimeout(timer);
-  }, [searchInput, searchQuery, setSearchParams]);
-
-  useEffect(() => {
-    setSearchInput(searchQuery.slice(0, 255));
-  }, [searchQuery]);
-
-  const setFilter = (key: string, value: string) => {
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      if (value === 'all') next.delete(key);
-      else next.set(key, value);
-      return next;
-    }, { replace: true });
-  };
+  }, [search]);
 
   const result = useMemo(
     () => filterDocuments(mockDocuments, { tipo, periodo, esito, searchQuery }),
@@ -143,7 +121,7 @@ export default function Documents() {
   const totalDocuments = mockDocuments.length;
   const filteredCount = filteredDocuments.length;
   const totalPages = Math.max(1, Math.ceil(filteredCount / PAGE_SIZE));
-  const activeFilters = hasActiveFilters({ tipo, periodo, esito, searchQuery: searchInput }) || esito !== null || Boolean(searchInput);
+  const activeFilters = hasActiveFilters({ tipo, periodo, esito, searchQuery: search }) || esito !== null || Boolean(search);
 
   const paginatedDocuments = useMemo(() => {
     const startIndex = (currentPage - 1) * PAGE_SIZE;
@@ -155,8 +133,8 @@ export default function Documents() {
   }, [totalPages]);
 
   const handleResetFilters = () => {
-    setSearchParams({}, { replace: true });
-    setSearchInput('');
+    setSearchParams(new URLSearchParams(), { replace: true });
+    setSearchQuery('');
     setCurrentPage(1);
   };
 
@@ -196,8 +174,8 @@ export default function Documents() {
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <Input
-                  value={searchInput}
-                  onChange={(event) => setSearchInput(event.target.value.slice(0, 255))}
+                  value={search.slice(0, 255)}
+                  onChange={(event) => setSearchParams(updateFilters(searchParams, { search: event.target.value.slice(0, 255) }), { replace: true })}
                   maxLength={255}
                   aria-label="Cerca per ID o nome file"
                   aria-invalid={result.error === 'Inserire una stringa di ricerca valida'}
@@ -208,7 +186,7 @@ export default function Documents() {
 
               <Select
                 value={tipo ?? 'all'}
-                onValueChange={(value) => setFilter('tipo', value)}
+                onValueChange={(value) => setSearchParams(updateFilters(searchParams, { tipo: value === 'all' ? null : value as TipoDocumento }), { replace: true })}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Tutti i Tipi" />
@@ -225,7 +203,7 @@ export default function Documents() {
 
               <Select
                 value={periodo ?? 'all'}
-                onValueChange={(value) => setFilter('periodo', value)}
+                onValueChange={(value) => setSearchParams(updateFilters(searchParams, { periodo: value === 'all' ? null : value }), { replace: true })}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Tutti i Periodi" />
@@ -242,7 +220,7 @@ export default function Documents() {
 
               <Select
                 value={esito ?? 'all'}
-                onValueChange={(value) => setFilter('esito', value)}
+                onValueChange={(value) => setSearchParams(updateFilters(searchParams, { esito: value === 'all' ? null : value as Esito }), { replace: true })}
               >
                 <SelectTrigger aria-label="Filtra per esito">
                   <SelectValue placeholder="Tutti gli Esiti" />
@@ -278,6 +256,9 @@ export default function Documents() {
             <div className="mt-4 flex flex-col gap-1 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
               <p>Mostrando {filteredCount} di {totalDocuments} documenti</p>
               {activeFilters && !result.error && <p>{filteredCount} risultati corrispondono ai tuoi filtri</p>}
+            </div>
+            <div className="mt-2 text-sm text-slate-600">
+              <FilterSummary filters={readFilters(searchParams)} />
             </div>
           </div>
 
@@ -320,7 +301,7 @@ export default function Documents() {
                         <TableRow key={doc.id}>
                           <TableCell>
                             <Link
-                              to={`/documenti/${doc.id}`}
+                              to={detailUrl(doc.id, searchParams)}
                               className="font-mono text-sm text-slate-900 transition-colors hover:text-blue-600"
                             >
                               {doc.id}
@@ -361,7 +342,7 @@ export default function Documents() {
                           </TableCell>
                           <TableCell className="text-right">
                             <Link
-                              to={`/documenti/${doc.id}`}
+                              to={detailUrl(doc.id, searchParams)}
                               className="text-sm font-medium text-blue-600 transition-colors hover:text-blue-700"
                             >
                               Apri →

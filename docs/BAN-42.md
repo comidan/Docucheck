@@ -22,7 +22,7 @@ La story BAN-42 richiede all'operatore di Back Office di trovare documenti per e
 | Esito non valido o parametro esito vuoto | esito diverso dai valori supportati | errore «Valore filtro esito non consentito» |
 | Nessuna corrispondenza | filtri validi | «Nessun documento corrisponde ai criteri inseriti» |
 
-Gli spazi iniziali e finali sono rimossi prima del confronto; i caratteri speciali sono letterali. Il testo viene applicato dopo 300 ms. Tipo e periodo continuano a combinarsi in AND con gli altri criteri. I valori interni `failed` e `warning` corrispondono rispettivamente a KO (Non Conforme) e Da verificare (Warning); `ok` indica OK. Gli URL esistenti con `not_applicable` restano supportati come N/A.
+Gli spazi iniziali e finali sono rimossi prima del confronto; i caratteri speciali sono letterali. Il testo viene salvato subito nell'URL e applicato dopo 300 ms. I collegamenti al dettaglio conservano i parametri, secondo BAN-41. Tipo e periodo continuano a combinarsi in AND con gli altri criteri. I valori interni `failed` e `warning` corrispondono rispettivamente a KO (Non Conforme) e Da verificare (Warning); `ok` indica OK. Gli URL esistenti con `not_applicable` restano supportati come N/A.
 
 ## Diagrammi
 

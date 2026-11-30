@@ -22,6 +22,7 @@ test('la pagina applica i parametri combinati e presenta il riepilogo', () => {
   expect(html).toContain('DOC-2025-000108');
   expect(html).not.toContain('DOC-2025-000111');
   expect(html).toContain('maxLength="255"');
+  expect(html).toContain('/documenti/DOC-2025-000108?esito=failed&amp;search=000108');
 });
 
 test('la pagina mostra gli errori e il messaggio di risultato vuoto', () => {
