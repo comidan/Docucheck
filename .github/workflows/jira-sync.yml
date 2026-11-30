@@ -8,14 +8,18 @@ name: jira-sync
 #   JIRA_WEBHOOK_SECRET  secret dello stesso trigger
 #
 # Payload inviato:
-#   {"issues":["BANK-12"], "event":"pr_opened|pr_merged|pr_closed|build_failed|build_successful",
+#   {"issues":["BANK-12"], "event":"pr_opened|pr_merged|build_failed|build_successful",
 #    "pr":{"number":7,"url":"...","title":"...","author":"..."}, "run_url":"..."}
 # La chiave Jira viene cercata nel titolo della PR, nel nome del branch, nella descrizione
 # e infine nel titolo della issue GitHub collegata ("Fixes #n").
 
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review, closed]
+    types: [opened, reopened, ready_for_review]
+  # Il merge si legge dal push su main: un push fatto da una persona non richiede approvazione,
+  # mentre gli eventi della PR di Copilot possono restare in "action_required".
+  push:
+    branches: [main]
   workflow_run:
     workflows: ["ci"]
     types: [completed]
@@ -28,7 +32,7 @@ permissions:
 jobs:
   notify-jira:
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request' || github.event.workflow_run.event == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event.workflow_run.event == 'pull_request'
     steps:
       - name: Raccogli PR ed evento
         id: info
@@ -37,7 +41,7 @@ jobs:
           REPO: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
           PR_ACTION: ${{ github.event.action }}
-          PR_MERGED: ${{ github.event.pull_request.merged }}
+          PUSH_SHA: ${{ github.sha }}
           PR_NUMBER_EVENT: ${{ github.event.pull_request.number }}
           RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
           RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
@@ -46,10 +50,12 @@ jobs:
           set -euo pipefail
           if [ "$EVENT_NAME" = "pull_request" ]; then
             PR="$PR_NUMBER_EVENT"
-            case "$PR_ACTION" in
-              closed) if [ "$PR_MERGED" = "true" ]; then EVENT=pr_merged; else EVENT=pr_closed; fi ;;
-              *) EVENT=pr_opened ;;
-            esac
+            EVENT=pr_opened
+            RUN=""
+          elif [ "$EVENT_NAME" = "push" ]; then
+            PR=$(gh api "repos/$REPO/commits/$PUSH_SHA/pulls" -q '[.[] | select(.merged_at != null)][0].number // empty')
+            if [ -z "$PR" ]; then echo "Push su main senza PR mergiata"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+            EVENT=pr_merged
             RUN=""
           else
             OWNER="${REPO%%/*}"
