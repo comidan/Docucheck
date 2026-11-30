@@ -93,6 +93,7 @@ export default function Documents() {
   const { periodo, tipo, search } = readFilters(searchParams);
   const esito = searchParams.get('esito');
   const [searchQuery, setSearchQuery] = useState(search.slice(0, 255));
+  const [outcomeInput, setOutcomeInput] = useState<OutcomeFilterValue>('Tutti');
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
 

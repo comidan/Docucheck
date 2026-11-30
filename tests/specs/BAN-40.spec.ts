@@ -8,7 +8,7 @@ import Documents from '../../src/pages/Documents';
 import useFilterStore from '../../src/store/filters';
 
 const pageState = vi.hoisted(() => ({
-  search: '',
+  query: '',
   outcome: 'Tutti',
   onSearchChange: undefined as InputHTMLAttributes<HTMLInputElement>['onChange'],
   onOutcomeChange: undefined as SelectHTMLAttributes<HTMLSelectElement>['onChange'],
@@ -21,10 +21,20 @@ vi.mock('react', async (importOriginal) => {
     ...react,
     useState: (initial: unknown) => {
       if (initial === true) return [false, vi.fn()];
-      if (initial === '') return [pageState.search, (value: string) => { pageState.search = value; }];
       if (initial === 'Tutti') return [pageState.outcome, (value: string) => { pageState.outcome = value; }];
       return react.useState(initial);
     },
+  };
+});
+
+vi.mock('react-router-dom', async (importOriginal) => {
+  const router = await importOriginal<typeof import('react-router-dom')>();
+  return {
+    ...router,
+    useSearchParams: () => [
+      new URLSearchParams(pageState.query),
+      (params: URLSearchParams) => { pageState.query = params.toString(); },
+    ],
   };
 });
 
@@ -80,7 +90,7 @@ const selection = (initial: OutcomeFilterValue = 'Tutti') => {
 describeFeature(feature, ({ BeforeEachScenario, Scenario, ScenarioOutline }) => {
   BeforeEachScenario(() => {
     useFilterStore.getState().reset();
-    pageState.search = '';
+    pageState.query = '';
     pageState.outcome = 'Tutti';
     pageState.onSearchChange = undefined;
     pageState.onOutcomeChange = undefined;
@@ -177,6 +187,8 @@ describeFeature(feature, ({ BeforeEachScenario, Scenario, ScenarioOutline }) => 
       const html = renderPage();
       expect(html).toContain('value="EC-001"');
       expect(html).toContain('<option value="OK" selected="">OK</option>');
+      expect(new URLSearchParams(pageState.query).get('search')).toBe('EC-001');
+      expect(new URLSearchParams(pageState.query).has('esito')).toBe(false);
       expect(useFilterStore.getState().esito).toBeNull();
     });
   });
