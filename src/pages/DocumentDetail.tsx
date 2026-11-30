@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { mockDocuments } from '@/mock/documents';
 import PageHeader from '@/components/layout/PageHeader';
 import EsitoBadge from '@/components/EsitoBadge';
@@ -16,6 +16,7 @@ import { Lock, Download, FileText } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import type { RuleResult, ExtractedFields } from '@/lib/types';
+import { listUrl } from '@/lib/document-filters';
 
 // Field labels mapping
 const fieldLabels: Record<string, string> = {
@@ -53,6 +54,8 @@ const fieldLabels: Record<string, string> = {
 export default function DocumentDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { search } = useLocation();
+  const documentsUrl = listUrl(search);
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(true);
 
@@ -76,7 +79,7 @@ export default function DocumentDetail() {
           description="Il documento che stai cercando non esiste o è stato rimosso."
           action={{
             label: 'Torna ai Documenti',
-            onClick: () => navigate('/documenti'),
+            onClick: () => navigate(documentsUrl),
           }}
         />
       </div>
@@ -153,14 +156,19 @@ export default function DocumentDetail() {
         subtitle={document.filename}
         breadcrumb={[
           { label: 'Home', href: '/' },
-          { label: 'Documenti', href: '/documenti' },
+          { label: 'Documenti', href: documentsUrl },
           { label: document.id },
         ]}
         actions={
-          <Button onClick={handleExportChecklist}>
-            <Download className="w-4 h-4 mr-2" />
-            Esporta Checklist
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => navigate(documentsUrl)}>
+              Torna ai Documenti
+            </Button>
+            <Button onClick={handleExportChecklist}>
+              <Download className="w-4 h-4 mr-2" />
+              Esporta Checklist
+            </Button>
+          </div>
         }
       />
 
