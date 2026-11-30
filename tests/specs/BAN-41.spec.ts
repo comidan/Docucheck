@@ -61,6 +61,8 @@ describeFeature(feature, ({ Scenario, ScenarioOutline }) => {
     });
     expect(renderToStaticMarkup(createElement(FilterSummary, { filters: readFilters(params) })))
       .toContain('&lt;script&gt;');
+    expect(renderToStaticMarkup(createElement(FilterSummary, { filters: readFilters(new URLSearchParams()) })))
+      .toContain('Esito: Tutti; ricerca: vuota');
     expect(updateFilters(params, { search: '', esito: null }).has('search')).toBe(false);
     const document = { id: 'DOC-1', filename: 'file.pdf', tipo: 'ec_scalare', periodo: 'Q1 2026', esitoGlobale: 'ok' } as DocumentRecord;
     expect(filterDocuments([document], { ...readFilters(params), search: 'FILE' })).toEqual([document]);

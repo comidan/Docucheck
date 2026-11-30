@@ -89,6 +89,8 @@ flowchart LR
 | SC-16 | Riepilogo accessibile | `@accessibilita` | `tests/specs/BAN-41.spec.ts` |
 | SC-17 | Ritorno dal menu | `@regressione` | `tests/specs/BAN-41.spec.ts` |
 
+Copertura dei nuovi file: `document-filters.ts` 100% righe e rami; `FilterSummary.tsx` 100% righe.
+
 ## Limiti, rischi e domande aperte
 
 - Il mock attuale usa `failed` («Non Conforme») per KO e `warning` («Warning»); non esiste lo stato «In Elaborazione». Confermare la mappatura con il business.
