@@ -23,6 +23,7 @@ per la documentazione. Esempio completo da seguire: BAN-34 (`specs/`, `tests/spe
 
 ## Regole
 
+- **Non lasciare processi aperti.** Se avvii `npm run dev` o `vite preview` per verificare la UI con Playwright, avvialo in background e fermalo (`kill`) appena hai finito, prima del commit finale. Un server lasciato acceso tiene aperta la sessione fino al timeout di 59 minuti.
 - Usa Context Studio (MCP), quando disponibile, per architettura, ADR, regole di dominio e standard prima di scrivere codice.
 - Le regole di controllo restano pure e deterministiche: niente chiamate di rete o date di sistema dentro `src/lib/rules/`.
 - Testi visibili all'utente in italiano; identificatori e commenti come nel codice esistente.
