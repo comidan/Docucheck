@@ -235,19 +235,15 @@ export default function Documents() {
                 </SelectContent>
               </Select>
 
-              {activeFilters ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleResetFilters}
-                  className="gap-2"
-                >
-                  <X className="h-4 w-4" />
-                  Ripristina Filtri
-                </Button>
-              ) : (
-                <div />
-              )}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleResetFilters}
+                className="gap-2"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+                Pulisci Filtri
+              </Button>
             </div>
 
             <p className="mt-2 text-xs text-slate-600">KO corrisponde a Non Conforme; Da verificare corrisponde a Warning.</p>
@@ -270,7 +266,7 @@ export default function Documents() {
                 action={
                   activeFilters
                     ? {
-                        label: 'Ripristina Filtri',
+                        label: 'Pulisci Filtri',
                         onClick: handleResetFilters,
                       }
                     : undefined
