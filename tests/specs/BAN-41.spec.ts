@@ -1,7 +1,7 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect } from 'vitest';
+import { expect, it } from 'vitest';
 import FilterSummary from '../../src/components/FilterSummary';
 import { detailUrl, filterDocuments, listUrl, readFilters, updateFilters } from '../../src/lib/document-filters';
 import type { DocumentRecord, Esito } from '../../src/lib/types';
@@ -34,7 +34,7 @@ describeFeature(feature, ({ Scenario, ScenarioOutline }) => {
       id: 'doc-1', filename: filters.search || 'documento',
       esitoGlobale: filters.esito || 'ok', tipo: 'ec_capitale', periodo: 'Q1 2026',
     } as DocumentRecord;
-    const other = { ...matched, id: 'other', filename: 'altro', esitoGlobale: 'warning' } as DocumentRecord;
+    const other = { ...matched, id: 'zzz', filename: 'zzz', esitoGlobale: 'warning' } as DocumentRecord;
     const result = filterDocuments([matched, other], filters);
     expect(result).toContain(matched);
     if (filters.search || (filters.esito && filters.esito !== 'warning')) expect(result).not.toContain(other);
@@ -45,6 +45,23 @@ describeFeature(feature, ({ Scenario, ScenarioOutline }) => {
     When("apro un dettaglio e torno direttamente all'elenco", roundTrip);
     Then('i filtri ripristinati sono "failed" e "documento_test"', () => checkFilters('failed', 'documento_test'));
     And('i risultati rispettano entrambi i filtri', checkResults);
+  });
+
+  it('preserva tipo, periodo e ricerca esatta e gestisce parametri non validi', () => {
+    const params = updateFilters(new URLSearchParams(), {
+      tipo: 'ec_scalare', periodo: 'Q1 2026', esito: 'ok', search: ' <script> ',
+    });
+    const detail = new URL(detailUrl('doc / 1', params), 'https://example.test');
+    expect(detail.pathname).toBe('/documenti/doc%20%2F%201');
+    expect(readFilters(new URL(listUrl(detail.search), 'https://example.test').searchParams)).toEqual({
+      tipo: 'ec_scalare', periodo: 'Q1 2026', esito: 'ok', search: ' <script> ',
+    });
+    expect(readFilters(new URLSearchParams('tipo=unknown&esito=unknown'))).toEqual({
+      tipo: null, periodo: null, esito: null, search: '',
+    });
+    expect(renderToStaticMarkup(createElement(FilterSummary, { filters: readFilters(params) })))
+      .toContain('&lt;script&gt;');
+    expect(updateFilters(params, { search: '', esito: null }).has('search')).toBe(false);
   });
 
   Scenario('SC-11 Ritorno senza filtri', ({ Given, When, Then, And }) => {
