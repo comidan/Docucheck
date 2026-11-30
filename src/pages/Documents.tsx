@@ -9,6 +9,7 @@ import EsitoBadge from '@/components/EsitoBadge';
 import FilterSummary from '@/components/FilterSummary';
 import LowConfidenceAlert from '@/components/LowConfidenceAlert';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
+import OutcomeFilter, { type OutcomeFilterValue } from '@/components/OutcomeFilter';
 import PageHeader from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -183,6 +184,8 @@ export default function Documents() {
                   className="pl-10"
                 />
               </div>
+
+              <OutcomeFilter value={outcomeInput} onValueChange={setOutcomeInput} />
 
               <Select
                 value={tipo ?? 'all'}
