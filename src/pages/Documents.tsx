@@ -8,6 +8,7 @@ import EmptyState from '@/components/EmptyState';
 import EsitoBadge from '@/components/EsitoBadge';
 import LowConfidenceAlert from '@/components/LowConfidenceAlert';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
+import OutcomeFilter, { type OutcomeFilterValue } from '@/components/OutcomeFilter';
 import PageHeader from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,12 +43,6 @@ const SEARCH_DEBOUNCE_MS = 300;
 const LOADING_DELAY_MS = 300;
 
 const periodOptions = ['Q1 2025', 'Q2 2025', 'Q3 2025', 'Q4 2025', 'Q1 2026'] as const;
-
-const outcomeOptions: { label: string; value: Esito }[] = [
-  { label: 'OK', value: 'ok' },
-  { label: 'Warning', value: 'warning' },
-  { label: 'Non Conforme', value: 'failed' },
-];
 
 const typeOptions: { label: string; value: TipoDocumento }[] = [
   { label: 'EC Capitale', value: 'ec_capitale' },
@@ -101,6 +96,7 @@ export default function Documents() {
   } = useFilterStore();
 
   const [searchInput, setSearchInput] = useState(searchQuery);
+  const [outcomeInput, setOutcomeInput] = useState<OutcomeFilterValue>('Tutti');
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -233,6 +229,8 @@ export default function Documents() {
                 />
               </div>
 
+              <OutcomeFilter value={outcomeInput} onValueChange={setOutcomeInput} />
+
               <Select
                 value={tipo ?? 'all'}
                 onValueChange={(value) => setTipo(value === 'all' ? null : (value as TipoDocumento))}
@@ -262,23 +260,6 @@ export default function Documents() {
                   {periodOptions.map((option) => (
                     <SelectItem key={option} value={option}>
                       {option}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select
-                value={esito ?? 'all'}
-                onValueChange={(value) => setEsito(value === 'all' ? null : (value as Esito))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Tutti gli Esiti" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tutti gli Esiti</SelectItem>
-                  {outcomeOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
