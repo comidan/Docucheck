@@ -35,9 +35,10 @@ describeFeature(feature, ({ Scenario, ScenarioOutline }) => {
       esitoGlobale: filters.esito || 'ok', tipo: 'ec_capitale', periodo: 'Q1 2026',
     } as DocumentRecord;
     const other = { ...matched, id: 'zzz', filename: 'zzz', esitoGlobale: 'warning' } as DocumentRecord;
-    const result = filterDocuments([matched, other], filters);
+    const result = filterDocuments([matched, other], { ...filters, searchQuery: filters.search }).documents;
     expect(result).toContain(matched);
-    if (filters.search || (filters.esito && filters.esito !== 'warning')) expect(result).not.toContain(other);
+    if (filters.search.trim().length >= 2 || (filters.esito && filters.esito !== 'warning')) expect(result).not.toContain(other);
+    else expect(result).toContain(other);
   };
 
   Scenario('SC-10 Persistenza dei filtri al ritorno dal dettaglio', ({ Given, When, Then, And }) => {
@@ -59,16 +60,17 @@ describeFeature(feature, ({ Scenario, ScenarioOutline }) => {
     expect(readFilters(new URLSearchParams('tipo=unknown&esito=unknown'))).toEqual({
       tipo: null, periodo: null, esito: null, search: '',
     });
+    expect(readFilters(new URLSearchParams('esito=not_applicable')).esito).toBe('not_applicable');
     expect(renderToStaticMarkup(createElement(FilterSummary, { filters: readFilters(params) })))
       .toContain('&lt;script&gt;');
     expect(renderToStaticMarkup(createElement(FilterSummary, { filters: readFilters(new URLSearchParams()) })))
       .toContain('Esito: Tutti; ricerca: vuota');
     expect(updateFilters(params, { search: '', esito: null }).has('search')).toBe(false);
     const document = { id: 'DOC-1', filename: 'file.pdf', tipo: 'ec_scalare', periodo: 'Q1 2026', esitoGlobale: 'ok' } as DocumentRecord;
-    expect(filterDocuments([document], { ...readFilters(params), search: 'FILE' })).toEqual([document]);
-    expect(filterDocuments([document], { ...readFilters(params), search: '', tipo: 'ec_capitale' })).toEqual([]);
-    expect(filterDocuments([document], { ...readFilters(params), search: '', periodo: 'Q2 2025' })).toEqual([]);
-    expect(filterDocuments([document], { ...readFilters(params), search: '  doc-1  ' })).toEqual([document]);
+    expect(filterDocuments([document], { ...readFilters(params), searchQuery: 'FILE' }).documents).toEqual([document]);
+    expect(filterDocuments([document], { ...readFilters(params), searchQuery: '', tipo: 'ec_capitale' }).documents).toEqual([]);
+    expect(filterDocuments([document], { ...readFilters(params), searchQuery: '', periodo: 'Q2 2025' }).documents).toEqual([]);
+    expect(filterDocuments([document], { ...readFilters(params), searchQuery: '  doc-1  ' }).documents).toEqual([document]);
   });
 
   Scenario('SC-11 Ritorno senza filtri', ({ Given, When, Then, And }) => {

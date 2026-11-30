@@ -46,8 +46,8 @@ const periodOptions = ['Q1 2025', 'Q2 2025', 'Q3 2025', 'Q4 2025', 'Q1 2026'] as
 
 const outcomeOptions: { label: string; value: Esito }[] = [
   { label: 'OK', value: 'ok' },
-  { label: 'Warning', value: 'warning' },
-  { label: 'Non Conforme', value: 'failed' },
+  { label: 'Da verificare', value: 'warning' },
+  { label: 'KO', value: 'failed' },
 ];
 
 const typeOptions: { label: string; value: TipoDocumento }[] = [
@@ -74,7 +74,7 @@ const hasActiveFilters = ({
 }: {
   tipo: TipoDocumento | null;
   periodo: string | null;
-  esito: Esito | null;
+  esito: string | null;
   searchQuery: string;
 }) => Boolean(tipo || periodo || esito || searchQuery.trim());
 
@@ -89,8 +89,9 @@ const getDocumentRulesStats = (doc: DocumentRecord) => {
 
 export default function Documents() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { periodo, tipo, esito, search } = readFilters(searchParams);
-  const [searchQuery, setSearchQuery] = useState(search);
+  const { periodo, tipo, search } = readFilters(searchParams);
+  const esito = searchParams.get('esito');
+  const [searchQuery, setSearchQuery] = useState(search.slice(0, 255));
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -101,15 +102,17 @@ export default function Documents() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setSearchQuery(search);
+      setSearchQuery(search.slice(0, 255));
     }, SEARCH_DEBOUNCE_MS);
 
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  const filteredDocuments = useMemo(() => {
-    return filterDocuments(mockDocuments, { tipo, periodo, esito, search: searchQuery });
-  }, [tipo, periodo, esito, searchQuery]);
+  const result = useMemo(
+    () => filterDocuments(mockDocuments, { tipo, periodo, esito, searchQuery }),
+    [tipo, periodo, esito, searchQuery],
+  );
+  const filteredDocuments = result.documents;
 
   useEffect(() => {
     setCurrentPage(1);
@@ -118,7 +121,7 @@ export default function Documents() {
   const totalDocuments = mockDocuments.length;
   const filteredCount = filteredDocuments.length;
   const totalPages = Math.max(1, Math.ceil(filteredCount / PAGE_SIZE));
-  const activeFilters = hasActiveFilters({ tipo, periodo, esito, searchQuery: search });
+  const activeFilters = hasActiveFilters({ tipo, periodo, esito, searchQuery: search }) || esito !== null || Boolean(search);
 
   const paginatedDocuments = useMemo(() => {
     const startIndex = (currentPage - 1) * PAGE_SIZE;
@@ -171,9 +174,11 @@ export default function Documents() {
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <Input
-                  value={search}
-                  onChange={(event) => setSearchParams(updateFilters(searchParams, { search: event.target.value }), { replace: true })}
+                  value={search.slice(0, 255)}
+                  onChange={(event) => setSearchParams(updateFilters(searchParams, { search: event.target.value.slice(0, 255) }), { replace: true })}
+                  maxLength={255}
                   aria-label="Cerca per ID o nome file"
+                  aria-invalid={result.error === 'Inserire una stringa di ricerca valida'}
                   placeholder="Cerca per ID o nome file..."
                   className="pl-10"
                 />
@@ -217,7 +222,7 @@ export default function Documents() {
                 value={esito ?? 'all'}
                 onValueChange={(value) => setSearchParams(updateFilters(searchParams, { esito: value === 'all' ? null : value as Esito }), { replace: true })}
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Filtra per esito">
                   <SelectValue placeholder="Tutti gli Esiti" />
                 </SelectTrigger>
                 <SelectContent>
@@ -245,20 +250,23 @@ export default function Documents() {
               )}
             </div>
 
+            <p className="mt-2 text-xs text-slate-600">KO corrisponde a Non Conforme; Da verificare corrisponde a Warning.</p>
+            <FilterSummary summary={result.summary} />
+            {result.error && <p role="alert" className="mt-2 text-sm text-red-700">{result.error}</p>}
             <div className="mt-4 flex flex-col gap-1 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
               <p>Mostrando {filteredCount} di {totalDocuments} documenti</p>
-              {activeFilters && <p>{filteredCount} risultati corrispondono ai tuoi filtri</p>}
+              {activeFilters && !result.error && <p>{filteredCount} risultati corrispondono ai tuoi filtri</p>}
             </div>
             <div className="mt-2 text-sm text-slate-600">
-              <FilterSummary filters={{ tipo, periodo, esito, search }} />
+              <FilterSummary filters={readFilters(searchParams)} />
             </div>
           </div>
 
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            {filteredCount === 0 ? (
+            {result.error ? null : filteredCount === 0 ? (
               <EmptyState
                 title="Nessun documento trovato"
-                description="Prova a modificare i filtri o la query di ricerca"
+                description={result.emptyMessage}
                 action={
                   activeFilters
                     ? {

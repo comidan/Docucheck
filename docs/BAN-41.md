@@ -19,7 +19,7 @@ La story BAN-41 chiede all'operatore di back office di non perdere il contesto d
 | Ricerca | Testo anche con caratteri speciali | Testo conservato; confronto senza distinzione di maiuscole e con spazi esterni ignorati |
 | Nessuna corrispondenza | Filtri senza risultati | Messaggio di elenco vuoto e possibilità di ripristino |
 
-Il riepilogo testuale indica esito e ricerca con `aria-live="polite"`. La ricerca è applicata dopo 300 ms, ma il testo è salvato immediatamente nell'URL. La paginazione riparte dalla prima pagina.
+Il riepilogo testuale indica esito e ricerca con `aria-live="polite"`. La ricerca è applicata dopo 300 ms, ma il testo è salvato immediatamente nell'URL. Come previsto da BAN-42, un solo carattere viene conservato senza restringere i risultati; oltre 255 caratteri vengono troncati. La paginazione riparte dalla prima pagina.
 
 ## Diagrammi
 
