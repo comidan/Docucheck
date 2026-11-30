@@ -6,6 +6,7 @@ import ConfidenceBar from '@/components/ConfidenceBar';
 import DocumentTypeBadge from '@/components/DocumentTypeBadge';
 import EmptyState from '@/components/EmptyState';
 import EsitoBadge from '@/components/EsitoBadge';
+import FilterSummary from '@/components/FilterSummary';
 import LowConfidenceAlert from '@/components/LowConfidenceAlert';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
 import OutcomeFilter, { type OutcomeFilterValue } from '@/components/OutcomeFilter';
@@ -34,15 +35,21 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import type { DocumentRecord, Esito, TipoDocumento } from '@/lib/types';
+import { detailUrl, filterDocuments, readFilters, updateFilters } from '@/lib/document-filters';
 import { formatDate } from '@/lib/utils';
 import { mockDocuments } from '@/mock/documents';
-import useFilterStore from '@/store/filters';
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
 const LOADING_DELAY_MS = 300;
 
 const periodOptions = ['Q1 2025', 'Q2 2025', 'Q3 2025', 'Q4 2025', 'Q1 2026'] as const;
+
+const outcomeOptions: { label: string; value: Esito }[] = [
+  { label: 'OK', value: 'ok' },
+  { label: 'Da verificare', value: 'warning' },
+  { label: 'KO', value: 'failed' },
+];
 
 const typeOptions: { label: string; value: TipoDocumento }[] = [
   { label: 'EC Capitale', value: 'ec_capitale' },
@@ -68,7 +75,7 @@ const hasActiveFilters = ({
 }: {
   tipo: TipoDocumento | null;
   periodo: string | null;
-  esito: Esito | null;
+  esito: string | null;
   searchQuery: string;
 }) => Boolean(tipo || periodo || esito || searchQuery.trim());
 
@@ -83,20 +90,9 @@ const getDocumentRulesStats = (doc: DocumentRecord) => {
 
 export default function Documents() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const {
-    periodo,
-    tipo,
-    esito,
-    searchQuery,
-    setPeriodo,
-    setTipo,
-    setEsito,
-    setSearchQuery,
-    reset,
-  } = useFilterStore();
-
-  const [searchInput, setSearchInput] = useState(searchQuery);
-  const [outcomeInput, setOutcomeInput] = useState<OutcomeFilterValue>('Tutti');
+  const { periodo, tipo, search } = readFilters(searchParams);
+  const esito = searchParams.get('esito');
+  const [searchQuery, setSearchQuery] = useState(search.slice(0, 255));
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -107,60 +103,17 @@ export default function Documents() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setSearchQuery(searchInput);
+      setSearchQuery(search.slice(0, 255));
     }, SEARCH_DEBOUNCE_MS);
 
     return () => window.clearTimeout(timer);
-  }, [searchInput, setSearchQuery]);
+  }, [search]);
 
-  useEffect(() => {
-    setSearchInput(searchQuery);
-  }, [searchQuery]);
-
-  useEffect(() => {
-    const urlTipo = searchParams.get('tipo') as TipoDocumento | null;
-    const urlPeriodo = searchParams.get('periodo');
-    const urlEsito = searchParams.get('esito') as Esito | null;
-    const urlSearch = searchParams.get('search') ?? '';
-
-    setTipo(urlTipo || null);
-    setPeriodo(urlPeriodo || null);
-    setEsito(urlEsito || null);
-    setSearchQuery(urlSearch);
-    setSearchInput(urlSearch);
-  }, [searchParams, setEsito, setPeriodo, setSearchQuery, setTipo]);
-
-  useEffect(() => {
-    const nextParams = new URLSearchParams();
-
-    if (tipo) nextParams.set('tipo', tipo);
-    if (periodo) nextParams.set('periodo', periodo);
-    if (esito) nextParams.set('esito', esito);
-    if (searchQuery.trim()) nextParams.set('search', searchQuery.trim());
-
-    const currentParamsString = searchParams.toString();
-    const nextParamsString = nextParams.toString();
-
-    if (currentParamsString !== nextParamsString) {
-      setSearchParams(nextParams, { replace: true });
-    }
-  }, [tipo, periodo, esito, searchQuery, searchParams, setSearchParams]);
-
-  const filteredDocuments = useMemo(() => {
-    return mockDocuments.filter((doc) => {
-      if (tipo && doc.tipo !== tipo) return false;
-      if (periodo && doc.periodo !== periodo) return false;
-      if (esito && doc.esitoGlobale !== esito) return false;
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        return (
-          doc.id.toLowerCase().includes(query) ||
-          doc.filename.toLowerCase().includes(query)
-        );
-      }
-      return true;
-    });
-  }, [tipo, periodo, esito, searchQuery]);
+  const result = useMemo(
+    () => filterDocuments(mockDocuments, { tipo, periodo, esito, searchQuery }),
+    [tipo, periodo, esito, searchQuery],
+  );
+  const filteredDocuments = result.documents;
 
   useEffect(() => {
     setCurrentPage(1);
@@ -169,7 +122,7 @@ export default function Documents() {
   const totalDocuments = mockDocuments.length;
   const filteredCount = filteredDocuments.length;
   const totalPages = Math.max(1, Math.ceil(filteredCount / PAGE_SIZE));
-  const activeFilters = hasActiveFilters({ tipo, periodo, esito, searchQuery });
+  const activeFilters = hasActiveFilters({ tipo, periodo, esito, searchQuery: search }) || esito !== null || Boolean(search);
 
   const paginatedDocuments = useMemo(() => {
     const startIndex = (currentPage - 1) * PAGE_SIZE;
@@ -181,8 +134,8 @@ export default function Documents() {
   }, [totalPages]);
 
   const handleResetFilters = () => {
-    reset();
-    setSearchInput('');
+    setSearchParams(new URLSearchParams(), { replace: true });
+    setSearchQuery('');
     setCurrentPage(1);
   };
 
@@ -222,8 +175,11 @@ export default function Documents() {
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <Input
-                  value={searchInput}
-                  onChange={(event) => setSearchInput(event.target.value)}
+                  value={search.slice(0, 255)}
+                  onChange={(event) => setSearchParams(updateFilters(searchParams, { search: event.target.value.slice(0, 255) }), { replace: true })}
+                  maxLength={255}
+                  aria-label="Cerca per ID o nome file"
+                  aria-invalid={result.error === 'Inserire una stringa di ricerca valida'}
                   placeholder="Cerca per ID o nome file..."
                   className="pl-10"
                 />
@@ -233,7 +189,7 @@ export default function Documents() {
 
               <Select
                 value={tipo ?? 'all'}
-                onValueChange={(value) => setTipo(value === 'all' ? null : (value as TipoDocumento))}
+                onValueChange={(value) => setSearchParams(updateFilters(searchParams, { tipo: value === 'all' ? null : value as TipoDocumento }), { replace: true })}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Tutti i Tipi" />
@@ -250,7 +206,7 @@ export default function Documents() {
 
               <Select
                 value={periodo ?? 'all'}
-                onValueChange={(value) => setPeriodo(value === 'all' ? null : value)}
+                onValueChange={(value) => setSearchParams(updateFilters(searchParams, { periodo: value === 'all' ? null : value }), { replace: true })}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Tutti i Periodi" />
@@ -265,36 +221,55 @@ export default function Documents() {
                 </SelectContent>
               </Select>
 
-              {activeFilters ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleResetFilters}
-                  className="gap-2"
-                >
-                  <X className="h-4 w-4" />
-                  Ripristina Filtri
-                </Button>
-              ) : (
-                <div />
-              )}
+              <Select
+                value={esito ?? 'all'}
+                onValueChange={(value) => setSearchParams(updateFilters(searchParams, { esito: value === 'all' ? null : value as Esito }), { replace: true })}
+              >
+                <SelectTrigger aria-label="Filtra per esito">
+                  <SelectValue placeholder="Tutti gli Esiti" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutti gli Esiti</SelectItem>
+                  {outcomeOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleResetFilters}
+                className="gap-2"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+                Pulisci Filtri
+              </Button>
             </div>
 
+            <p className="mt-2 text-xs text-slate-600">KO corrisponde a Non Conforme; Da verificare corrisponde a Warning.</p>
+            <FilterSummary summary={result.summary} />
+            {result.error && <p role="alert" className="mt-2 text-sm text-red-700">{result.error}</p>}
             <div className="mt-4 flex flex-col gap-1 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
               <p>Mostrando {filteredCount} di {totalDocuments} documenti</p>
-              {activeFilters && <p>{filteredCount} risultati corrispondono ai tuoi filtri</p>}
+              {activeFilters && !result.error && <p>{filteredCount} risultati corrispondono ai tuoi filtri</p>}
+            </div>
+            <div className="mt-2 text-sm text-slate-600">
+              <FilterSummary filters={readFilters(searchParams)} />
             </div>
           </div>
 
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            {filteredCount === 0 ? (
+            {result.error ? null : filteredCount === 0 ? (
               <EmptyState
                 title="Nessun documento trovato"
-                description="Prova a modificare i filtri o la query di ricerca"
+                description={result.emptyMessage}
                 action={
                   activeFilters
                     ? {
-                        label: 'Ripristina Filtri',
+                        label: 'Pulisci Filtri',
                         onClick: handleResetFilters,
                       }
                     : undefined
@@ -325,7 +300,7 @@ export default function Documents() {
                         <TableRow key={doc.id}>
                           <TableCell>
                             <Link
-                              to={`/documenti/${doc.id}`}
+                              to={detailUrl(doc.id, searchParams)}
                               className="font-mono text-sm text-slate-900 transition-colors hover:text-blue-600"
                             >
                               {doc.id}
@@ -366,7 +341,7 @@ export default function Documents() {
                           </TableCell>
                           <TableCell className="text-right">
                             <Link
-                              to={`/documenti/${doc.id}`}
+                              to={detailUrl(doc.id, searchParams)}
                               className="text-sm font-medium text-blue-600 transition-colors hover:text-blue-700"
                             >
                               Apri →
