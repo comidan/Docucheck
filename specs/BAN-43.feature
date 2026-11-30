@@ -1,6 +1,6 @@
 Feature: BAN-43 Reset dei filtri dell'elenco documenti
   L'operatore può cancellare contemporaneamente tutti i filtri e la ricerca. Fonte: story BAN-43.
-  L'elenco usa dati locali, gli esiti disponibili sono OK, Warning e Non Conforme e mantiene l'ordine originale.
+  L'elenco usa dati locali, gli esiti disponibili sono OK, Da verificare e KO e mantiene l'ordine originale.
 
   @accessibilita
   Scenario: SC-13 Presenza del pulsante di reset

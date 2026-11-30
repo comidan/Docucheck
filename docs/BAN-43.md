@@ -22,7 +22,7 @@ La pagina dispone anche di filtri per tipo e periodo, già inclusi nell'azione d
 | Nessun risultato | Anche il pulsante nello stato vuoto ripristina i filtri. |
 
 I parametri dei filtri sono rimossi dall'URL. I documenti provengono dai dati mock locali e conservano il loro ordine
-originale; l'elenco è paginato a 20 righe. Gli esiti disponibili sono **OK**, **Warning** e **Non Conforme**.
+originale; l'elenco è paginato a 20 righe. Gli esiti disponibili sono **OK**, **Da verificare** e **KO**.
 
 ## Diagrammi
 
@@ -41,10 +41,10 @@ flowchart TD
 sequenceDiagram
   participant U as "Operatore"
   participant P as "Pagina Documenti"
-  participant S as "Store filtri"
+  participant R as "Router"
   U->>P: Attiva Pulisci Filtri
-  P->>S: Reset di tutti i filtri
-  P->>P: Svuota ricerca e aggiorna URL
+  P->>R: Rimuove i parametri dei filtri
+  P->>P: Svuota ricerca e torna alla prima pagina
   P-->>U: Mostra elenco completo
 ```
 
@@ -52,7 +52,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-  P["Documents.tsx"] --> S["store/filters.ts"]
+  P["Documents.tsx"] --> F["lib/document-filters.ts"]
   P --> D["mock/documents.ts"]
   P --> B["Pulsante nativo"]
 ```
@@ -65,12 +65,12 @@ flowchart LR
 
 ## Decisioni tecniche
 
-- **Contesto:** la ricerca locale è ritardata di 300 ms. **Decisione:** il reset svuota sia lo store sia il testo
-  del campo. **Alternativa:** attendere il debounce. **Conseguenza:** il testo scompare subito e il timer precedente
+- **Contesto:** la ricerca locale è ritardata di 300 ms. **Decisione:** il reset svuota sia l'URL sia la ricerca
+  usata per filtrare. **Alternativa:** attendere il debounce. **Conseguenza:** il testo scompare subito e il timer precedente
   viene annullato.
-- **Contesto:** URL e store possono entrambi aggiornare i filtri. **Decisione:** distinguere gli aggiornamenti
-  scritti dalla pagina da quelli letti dall'URL. **Alternativa:** sincronizzarli senza distinguere l'origine.
-  **Conseguenza:** i parametri vecchi non riattivano i filtri dopo il reset.
+- **Contesto:** i filtri devono rimanere disponibili al ritorno dal dettaglio. **Decisione:** usare l'URL come
+  fonte dei filtri. **Alternativa:** duplicare lo stato nello store. **Conseguenza:** il reset rimuove i parametri
+  e i filtri precedenti non vengono ripristinati dallo store.
 - **Contesto:** il reset deve essere accessibile anche senza filtri. **Decisione:** usare un pulsante nativo
   sempre abilitato e con testo esplicito. **Alternativa:** nasconderlo o disabilitarlo. **Conseguenza:** è
   raggiungibile da tastiera e attivabile anche a filtri vuoti.
@@ -78,7 +78,7 @@ flowchart LR
 ## Dati e interfacce
 
 - `src/pages/Documents.tsx`: pulsanti, campo ricerca, sincronizzazione URL e paginazione.
-- `src/store/filters.ts`: stato condiviso e azione `reset` per esito, tipo, periodo e ricerca.
+- `src/lib/document-filters.ts`: lettura dei parametri e filtro dei documenti.
 - `src/mock/documents.ts`: elenco locale filtrato senza chiamate di rete.
 
 ## Test e tracciabilità
@@ -94,15 +94,13 @@ flowchart LR
 | SC-19 | Pulsante nativo, abilitato e con etichetta | `@accessibilita` | `tests/specs/BAN-43.spec.ts` |
 | SC-20 | Conservazione dell'ordine originale | `@regressione` | `tests/specs/BAN-43.spec.ts` |
 
-I test renderizzano la pagina staticamente e verificano l'azione dello store; le interazioni, il debounce e la
-sincronizzazione dell'URL sono verificati anche nel browser.
-La copertura automatica di `Documents.tsx` è 54,36% delle righe e 37,83% dei rami; gli effetti React non sono
-eseguiti dal rendering statico.
+I test renderizzano la pagina staticamente e invocano il gestore del pulsante con un router simulato.
+Il rendering statico non esegue gli effetti React, quindi non verifica l'interazione del debounce nel browser.
 
 ## Limiti, rischi e domande aperte
 
-La story cita gli esiti «Approvato», «Rifiutato» e «Da verificare», ma l'app espone altri valori: non si assume
-un'equivalenza di dominio. La pagina non offre ordinamento né un campo «Data Creazione»: SC-20 verifica
+La story cita gli esiti «Approvato», «Rifiutato» e «Da verificare»: l'app associa «Da verificare» a Warning
+e «KO» a Non Conforme, senza assumere altre equivalenze di dominio. La pagina non offre ordinamento né un campo «Data Creazione»: SC-20 verifica
 soltanto la conservazione dell'ordine originale, non l'ordinamento decrescente richiesto. Una futura integrazione
 backend dovrà verificare nuovamente l'assenza di richieste superflue.
 

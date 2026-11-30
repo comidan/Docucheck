@@ -2,11 +2,15 @@ import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, expect, vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import type { Esito } from '../../src/lib/types';
 import { mockDocuments } from '../../src/mock/documents';
 import Documents from '../../src/pages/Documents';
-import useFilterStore from '../../src/store/filters';
+
+const state = vi.hoisted(() => ({
+  params: new URLSearchParams(),
+  onReset: undefined as (() => void) | undefined,
+}));
 
 vi.mock('react', async (importOriginal) => {
   const react = await importOriginal<typeof import('react')>();
@@ -16,15 +20,46 @@ vi.mock('react', async (importOriginal) => {
   };
 });
 
+vi.mock('react-router-dom', async (importOriginal) => {
+  const router = await importOriginal<typeof import('react-router-dom')>();
+  return {
+    ...router,
+    useSearchParams: () => [
+      state.params,
+      (params: URLSearchParams) => { state.params = params; },
+    ],
+  };
+});
+
+vi.mock('@/components/ui/button', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/components/ui/button')>();
+  return {
+    ...actual,
+    Button: (props: React.ComponentProps<typeof actual.Button>) => {
+      if (Array.isArray(props.children) && props.children.includes('Pulisci Filtri')) {
+        state.onReset = () => props.onClick?.({} as React.MouseEvent<HTMLButtonElement>);
+      }
+      return createElement(actual.Button, props);
+    },
+  };
+});
+
 const feature = await loadFeature('specs/BAN-43.feature');
 const render = () => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Documents)));
 const resetButton = (html: string) => html.match(/<button\b[^>]*>(?:(?!<\/button>)[\s\S])*?Pulisci Filtri<\/button>/)?.[0] ?? '';
-const reset = () => useFilterStore.getState().reset();
+const reset = () => {
+  state.onReset = undefined;
+  render();
+  expect(state.onReset).toBeDefined();
+  state.onReset!();
+};
 const setFilters = (esito: Esito | null, searchQuery: string) => {
-  useFilterStore.setState({ esito, searchQuery });
+  state.params = new URLSearchParams();
+  if (esito) state.params.set('esito', esito);
+  if (searchQuery) state.params.set('search', searchQuery);
 };
 const expectEmptyFilters = () => {
-  expect(useFilterStore.getState()).toMatchObject({ esito: null, tipo: null, periodo: null, searchQuery: '' });
+  expect(state.params.toString()).toBe('');
 };
 const expectFullList = () => {
   const html = render();
@@ -33,9 +68,8 @@ const expectFullList = () => {
   expect(html).not.toContain('Nessun documento trovato');
 };
 
-beforeEach(() => reset());
-
-describeFeature(feature, ({ Scenario, ScenarioOutline }) => {
+describeFeature(feature, ({ Scenario, ScenarioOutline, BeforeEachScenario }) => {
+  BeforeEachScenario(() => { state.params = new URLSearchParams(); });
   Scenario('SC-13 Presenza del pulsante di reset', ({ Given, When, Then }) => {
     let html = '';
     Given('un filtro esito è attivo', () => setFilters('warning', ''));
@@ -82,7 +116,8 @@ describeFeature(feature, ({ Scenario, ScenarioOutline }) => {
   ScenarioOutline('SC-18 Reset con diverse combinazioni di filtri', ({ Given, When, Then, And }, variables) => {
     Given('il filtro esito è <esito> e la ricerca è <ricerca>', () => {
       setFilters(variables.esito === 'tutti' ? null : variables.esito as Esito, variables.ricerca === 'vuoto' ? '' : variables.ricerca);
-      useFilterStore.setState({ tipo: 'ec_capitale', periodo: 'Q1 2026' });
+      state.params.set('tipo', 'ec_capitale');
+      state.params.set('periodo', 'Q1 2026');
     });
     When("l'operatore pulisce i filtri", reset);
     Then('tutti i filtri e la ricerca sono vuoti', expectEmptyFilters);
