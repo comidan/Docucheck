@@ -62,6 +62,11 @@ describeFeature(feature, ({ Scenario, ScenarioOutline }) => {
     expect(renderToStaticMarkup(createElement(FilterSummary, { filters: readFilters(params) })))
       .toContain('&lt;script&gt;');
     expect(updateFilters(params, { search: '', esito: null }).has('search')).toBe(false);
+    const document = { id: 'DOC-1', filename: 'file.pdf', tipo: 'ec_scalare', periodo: 'Q1 2026', esitoGlobale: 'ok' } as DocumentRecord;
+    expect(filterDocuments([document], { ...readFilters(params), search: 'FILE' })).toEqual([document]);
+    expect(filterDocuments([document], { ...readFilters(params), search: '', tipo: 'ec_capitale' })).toEqual([]);
+    expect(filterDocuments([document], { ...readFilters(params), search: '', periodo: 'Q2 2025' })).toEqual([]);
+    expect(filterDocuments([document], { ...readFilters(params), search: '  doc-1  ' })).toEqual([document]);
   });
 
   Scenario('SC-11 Ritorno senza filtri', ({ Given, When, Then, And }) => {
