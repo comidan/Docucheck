@@ -1,7 +1,7 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect } from 'vitest';
+import { expect, test } from 'vitest';
 import { filterDocuments } from '../../src/lib/document-filters';
 import FilterSummary from '../../src/components/FilterSummary';
 import type { DocumentRecord } from '../../src/lib/types';
@@ -11,6 +11,20 @@ const labels: Record<string, string> = { OK: 'ok', KO: 'failed', 'Da verificare'
 const doc = (id: string, filename: string, esitoGlobale: DocumentRecord['esitoGlobale']): DocumentRecord => ({
   id, filename, esitoGlobale, tipo: 'ec_capitale', periodo: 'Q1 2026',
   dataElaborazione: '2026-01-01', pagine: 1, docuflowConfidence: 1, estrattoCount: 1, estratti: {},
+});
+
+test('mantiene i filtri per tipo e periodo e normalizza gli spazi', () => {
+  const result = filterDocuments(documents, { esito: 'ok', searchQuery: '  FAT  ', tipo: 'ec_capitale', periodo: 'Q1 2026' });
+  expect(result.documents.map((d) => d.id)).toEqual(['ok-1']);
+  expect(result.activeSearch).toBe('FAT');
+  expect(filterDocuments(documents, { esito: null, searchQuery: '', tipo: 'ec_scalare', periodo: null }).documents).toEqual([]);
+  expect(filterDocuments(documents, { esito: null, searchQuery: '', tipo: null, periodo: 'Q4 2025' }).documents).toEqual([]);
+});
+
+test('rifiuta esiti vuoti o ereditati e conserva N/A per gli URL esistenti', () => {
+  expect(run(documents, '', '').error).toBe('Valore filtro esito non consentito');
+  expect(run(documents, 'toString', '').error).toBe('Valore filtro esito non consentito');
+  expect(run([doc('na', 'na.pdf', 'not_applicable')], 'not_applicable', '').documents).toHaveLength(1);
 });
 const documents = [
   doc('ok-1', 'fattura.pdf', 'ok'),
