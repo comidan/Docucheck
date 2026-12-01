@@ -21,6 +21,7 @@ const MIN_SCENARIOS = 3;
 const MIN_MERMAID = 2;
 
 const features = readdirSync(path.join(root, 'specs')).filter((f) => f.endsWith('.feature'));
+const regressionByKey = {};
 
 for (const file of features) {
   const errorsBefore = errors.length;
@@ -52,6 +53,8 @@ for (const file of features) {
     errors.push(`${where}: serve almeno uno scenario con tag @limite o @negativo.`);
   }
 
+  regressionByKey[key] = scenarios.filter((s) => s.id && s.tags.includes('@regressione')).map((s) => s.id);
+
   // Test
   const spec = `tests/specs/${key}.spec.ts`;
   if (!existsSync(path.join(root, spec))) errors.push(`${where}: manca il test ${spec}.`);
@@ -77,6 +80,43 @@ for (const file of features) {
   if (errors.length === errorsBefore) ok.push(`${key}: ${scenarios.length} scenari, ${mermaid} diagrammi`);
 }
 
+// Note di incidente: docs/incidents/<BUG>.md (vedi .github/skills/incident-fix)
+const INCIDENT_SECTIONS = [
+  '## Cosa è successo',
+  '## Impatto',
+  '## Causa',
+  '## Scenario di regressione',
+  '## Correzione',
+  '## Cosa impariamo',
+];
+const incidentsDir = path.join(root, 'docs', 'incidents');
+const incidents = existsSync(incidentsDir)
+  ? readdirSync(incidentsDir).filter((f) => f.endsWith('.md') && f !== 'TEMPLATE.md')
+  : [];
+for (const file of incidents) {
+  const errorsBefore = errors.length;
+  const where = `docs/incidents/${file}`;
+  const doc = readFileSync(path.join(incidentsDir, file), 'utf8');
+  for (const section of INCIDENT_SECTIONS) {
+    if (!doc.includes(section)) errors.push(`${where}: manca la sezione "${section}".`);
+  }
+  if (/<CHIAVE|<titolo|<link/.test(doc)) errors.push(`${where}: contiene ancora segnaposto del template.`);
+  const story = doc.match(/^Story:\s*([A-Z][A-Z0-9]+-\d+)/m)?.[1];
+  if (!story) {
+    errors.push(`${where}: manca la riga "Story: <CHIAVE STORY>".`);
+  } else if (!regressionByKey[story]) {
+    errors.push(`${where}: la story ${story} non ha una specifica in specs/${story}.feature.`);
+  } else {
+    const section = doc.split('## Scenario di regressione')[1]?.split('\n## ')[0] ?? '';
+    const cited = [...new Set(section.match(/\bSC-\d+\b/g) || [])];
+    const valid = cited.filter((id) => regressionByKey[story].includes(id));
+    if (!valid.length) {
+      errors.push(`${where}: in "Scenario di regressione" serve uno scenario SC-n con tag @regressione di specs/${story}.feature.`);
+    }
+  }
+  if (errors.length === errorsBefore) ok.push(`incidente ${file.replace(/\.md$/, '')}: regressione tracciata`);
+}
+
 for (const line of ok) console.log(`✔ ${line}`);
 if (errors.length) {
   console.error(`\n✖ Controllo qualità fallito (${errors.length}):`);
@@ -84,4 +124,4 @@ if (errors.length) {
   console.error('\nVedi .github/skills/test-engineer e .github/skills/docs-writer.');
   process.exit(1);
 }
-console.log(`\nControllo qualità superato: ${features.length} specifiche.`);
+console.log(`\nControllo qualità superato: ${features.length} specifiche, ${incidents.length} note di incidente.`);
