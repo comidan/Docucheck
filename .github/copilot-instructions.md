@@ -21,6 +21,13 @@ per la documentazione. Esempio completo da seguire: BAN-34 (`specs/`, `tests/spe
 5. **Verifica in locale** prima di chiudere: `npm run build`, `npm run test:coverage` e `npm run check:quality`
    devono passare. I file nuovi in `src/lib` e `src/components` devono avere almeno l'80% di righe coperte; sui file modificati aggiungi test per le righe che cambi.
 
+## Se il lavoro è un incidente (Bug Jira con label `incidente`)
+
+Arriva dalla produzione tramite il workflow `prod-signal` e il triage dell'agente in Jira. Segui la skill
+`.github/skills/incident-fix`: prima lo scenario `@regressione` nella specifica della story colpita (deve fallire
+sul codice attuale), poi la correzione minima, poi `docs/incidents/<BUG>.md` da `docs/incidents/TEMPLATE.md`.
+Titolo della PR con la chiave del Bug.
+
 ## Regole
 
 - **Non lasciare processi aperti.** Se avvii `npm run dev` o `vite preview` per verificare la UI con Playwright, avvialo in background e fermalo (`kill`) appena hai finito, prima del commit finale. Un server lasciato acceso tiene aperta la sessione fino al timeout di 59 minuti.

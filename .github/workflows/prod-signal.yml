@@ -1,0 +1,78 @@
+name: prod-signal
+
+# Segnale dalla produzione verso Jira (flow 6): chiude il ciclo tra esercizio e sviluppo.
+#   - incidente: Jira apre un Bug collegato alla story e l'agente di triage lo prepara per Copilot (flow 11);
+#   - kpi:       Jira scrive il KPI misurato sulla richiesta originale; se l'obiettivo non è raggiunto
+#                propone una nuova richiesta, che il business decide se avviare.
+#
+# In demo si lancia a mano: Actions → prod-signal → Run workflow.
+# Un tool di monitoraggio fa lo stesso con
+#   POST https://api.github.com/repos/<owner>/<repo>/dispatches
+#   {"event_type":"prod-signal","client_payload":{"tipo":"incidente","chiave":"BAN-42","messaggio":"..."}}
+#
+# Secret già presenti: JIRA_WEBHOOK_URL, JIRA_WEBHOOK_SECRET.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tipo:
+        description: "Tipo di segnale"
+        type: choice
+        options: [incidente, kpi]
+        default: incidente
+      chiave:
+        description: "Incidente: story colpita (es. BAN-42). KPI: richiesta o epic (es. BAN-39)"
+        required: true
+      messaggio:
+        description: "Cosa è successo, oppure cosa misura il KPI"
+        required: true
+      valore:
+        description: "Solo KPI: valore misurato (es. 92% dei controlli automatici)"
+        required: false
+      raggiunto:
+        description: "Solo KPI: obiettivo raggiunto?"
+        type: choice
+        options: [si, no]
+        default: si
+  repository_dispatch:
+    types: [prod-signal]
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prepara il segnale
+        env:
+          TIPO: ${{ inputs.tipo || github.event.client_payload.tipo }}
+          KEY: ${{ inputs.chiave || github.event.client_payload.chiave }}
+          MESSAGE: ${{ inputs.messaggio || github.event.client_payload.messaggio }}
+          VALUE: ${{ inputs.valore || github.event.client_payload.valore }}
+          MET: ${{ inputs.raggiunto || github.event.client_payload.raggiunto || 'si' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$KEY" =~ ^[A-Z][A-Z0-9]+-[0-9]+$ ]]; then echo "Chiave Jira non valida: '$KEY'"; exit 1; fi
+          case "$TIPO" in
+            incidente) EVENT=prod_incident ;;
+            kpi)       EVENT=kpi_measured ;;
+            *) echo "Tipo non valido: '$TIPO' (incidente | kpi)"; exit 1 ;;
+          esac
+          case "$MET" in si|no) ;; *) echo "raggiunto deve essere si o no"; exit 1 ;; esac
+          jq -n --arg key "$KEY" --arg event "$EVENT" --arg message "$MESSAGE" --arg value "$VALUE" \
+                --arg met "$MET" --arg run "$RUN_URL" \
+            '{issues: [$key], event: $event, message: $message, value: $value, met: $met, run_url: $run}' > payload.json
+          cat payload.json
+
+      - name: Invia a Jira
+        env:
+          JIRA_WEBHOOK_URL: ${{ secrets.JIRA_WEBHOOK_URL }}
+          JIRA_WEBHOOK_SECRET: ${{ secrets.JIRA_WEBHOOK_SECRET }}
+        run: |
+          if [ -z "$JIRA_WEBHOOK_URL" ]; then echo "Secret JIRA_WEBHOOK_URL mancante: niente da inviare"; exit 1; fi
+          curl -sS --fail-with-body -X POST "$JIRA_WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -H "X-Automation-Webhook-Token: $JIRA_WEBHOOK_SECRET" \
+            --data @payload.json
