@@ -32,7 +32,11 @@ permissions:
 jobs:
   notify-jira:
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event.workflow_run.event == 'pull_request'
+    # Solo PR nate in questo repository: le PR da fork non aggiornano Jira.
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+      github.event_name == 'push' ||
+      (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository)
     steps:
       - name: Raccogli PR ed evento
         id: info
