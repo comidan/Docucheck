@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { mockDocuments } from '@/mock/documents';
 import PageHeader from '@/components/layout/PageHeader';
-import EsitoBadge from '@/components/EsitoBadge';
+import ManualOutcome from '@/components/ManualOutcome';
 import DocumentTypeBadge from '@/components/DocumentTypeBadge';
 import FieldExtracted from '@/components/FieldExtracted';
 import RuleRow from '@/components/RuleRow';
@@ -185,8 +185,8 @@ export default function DocumentDetail() {
                     <CardTitle className="text-lg truncate">{document.filename}</CardTitle>
                     <div className="flex items-center gap-2 mt-2">
                       <DocumentTypeBadge tipo={document.tipo} />
-                      <EsitoBadge esito={document.esitoGlobale || 'ok'} />
                     </div>
+                    <ManualOutcome key={document.id} initialOutcome={document.esitoGlobale || 'ok'} />
                   </div>
                   <FileText className="w-8 h-8 text-slate-400 flex-shrink-0 ml-4" />
                 </div>
