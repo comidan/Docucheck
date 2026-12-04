@@ -1,0 +1,44 @@
+name: copilot-sweep
+
+# Controllo continuo: ogni ora guarda le issue aperte e le PR di Copilot e rimette in moto quelle ferme.
+# - issue senza PR e senza nessuno che ci lavora -> assegna Copilot
+# - sessione di Copilot finita senza PR (es. timeout) -> riassegna Copilot
+# - PR di Copilot con CI fallita e ferma -> chiede la correzione a Copilot
+# - dopo 2 tentativi -> label needs-human: decide una persona
+# Le regole sono in scripts/copilot-sweep.sh. Per escludere un'issue: label no-auto-fix.
+# Usa COPILOT_FIX_PAT (token utente con accesso in scrittura e licenza Copilot; permessi del token:
+# Actions, Contents, Issues, Pull requests in lettura/scrittura).
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Solo simulazione: mostra cosa farebbe, senza toccare nulla"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copilot-sweep
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: Sweep
+        env:
+          GH_TOKEN: ${{ secrets.COPILOT_FIX_PAT }}
+          REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          STALE_HOURS: "2"
+          MAX_STARTS: "3"
+          MAX_ATTEMPTS: "2"
+        run: bash scripts/copilot-sweep.sh
