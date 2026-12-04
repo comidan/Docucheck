@@ -1,0 +1,97 @@
+name: triage
+
+# Ponte Jira → Agent Studio → Jira per il triage degli incidenti.
+# Il triage con Context Studio dura 30–60 s: oltre il timeout fisso di 30 s del "Send web request" di Jira.
+# Quindi Jira (flow 11) fa partire questo workflow e non aspetta; il workflow chiama Agent Studio senza limiti
+# di tempo e rimanda il risultato a Jira (flow 6, eventi triage_done / triage_failed).
+#
+# Secret:    AGENT_STUDIO_API_KEY                 (API key di Agent Studio / Langflow)
+#            JIRA_WEBHOOK_URL, JIRA_WEBHOOK_SECRET (già presenti)
+# Variabile: AGENT_STUDIO_TRIAGE_FLOW_ID          (id del flow "Agentic SDLC - Bug Resolution Workflow")
+# Facoltativa: AGENT_STUDIO_BASE_URL (default https://aas-workflow-engine.servicesessentials.ibm.com)
+
+on:
+  repository_dispatch:
+    types: [triage]
+  workflow_dispatch:
+    inputs:
+      chiave:
+        description: "Chiave Jira del Bug (es. BAN-51)"
+        required: true
+      testo:
+        description: "Testo da passare all'agente (descrizione del Bug)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: triage-${{ github.event.client_payload.issue || inputs.chiave }}
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Chiama l'agente di triage su Agent Studio
+        env:
+          KEY_DISPATCH: ${{ github.event.client_payload.issue }}
+          KEY_INPUT: ${{ inputs.chiave }}
+          TEXT_DISPATCH: ${{ github.event.client_payload.input }}
+          TEXT_INPUT: ${{ inputs.testo }}
+          API_KEY: ${{ secrets.AGENT_STUDIO_API_KEY }}
+          FLOW_ID: ${{ vars.AGENT_STUDIO_TRIAGE_FLOW_ID }}
+          BASE_URL: ${{ vars.AGENT_STUDIO_BASE_URL || 'https://aas-workflow-engine.servicesessentials.ibm.com' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          KEY="${KEY_DISPATCH:-$KEY_INPUT}"
+          TEXT="${TEXT_DISPATCH:-$TEXT_INPUT}"
+          if ! [[ "$KEY" =~ ^[A-Z][A-Z0-9]+-[0-9]+$ ]]; then echo "Chiave Jira non valida: '$KEY'"; exit 1; fi
+          if [ -z "$API_KEY" ] || [ -z "$FLOW_ID" ]; then echo "Manca AGENT_STUDIO_API_KEY o AGENT_STUDIO_TRIAGE_FLOW_ID"; exit 1; fi
+          echo "KEY=$KEY" >> "$GITHUB_ENV"
+
+          jq -n --arg key "$KEY" --arg text "$TEXT" \
+            '{output_type: "chat", input_type: "chat", session_id: $key, input_value: ("Bug " + $key + "\n" + $text)}' > request.json
+
+          RESULT=""
+          for attempt in 1 2; do
+            echo "Tentativo $attempt"
+            HTTP=$(curl -sS -m 600 -X POST "$BASE_URL/api/v1/run/$FLOW_ID?stream=false" \
+              -H "Content-Type: application/json" -H "x-api-key: $API_KEY" \
+              --data @request.json -o response.json -w '%{http_code}') || HTTP=000
+            RESULT=$(jq -r '.outputs[0].outputs[0].results.message.text // empty' response.json 2>/dev/null || true)
+            echo "HTTP $HTTP, ${#RESULT} caratteri"
+            if [ "$HTTP" = "200" ] && grep -q '## Impatto' <<<"$RESULT"; then break; fi
+            # Errori temporanei (es. "Session mint failed"): si riprova una volta dopo una pausa
+            [ "$attempt" = "1" ] && sleep 20
+          done
+
+          if [ "$HTTP" = "200" ] && grep -q '## Impatto' <<<"$RESULT"; then
+            EVENT=triage_done
+            RESULT="## Impatto${RESULT#*## Impatto}"   # toglie il preambolo dell'agente
+          else
+            EVENT=triage_failed
+            [ -z "$RESULT" ] && RESULT="Nessuna risposta valida da Agent Studio (HTTP $HTTP)."
+          fi
+          echo "Esito: $EVENT"
+          jq -n --arg key "$KEY" --arg event "$EVENT" --arg result "$RESULT" --arg run "$RUN_URL" \
+            '{issues: [$key], event: $event, result: $result, run_url: $run}' > payload.json
+
+          {
+            echo "## Triage $KEY: $EVENT"
+            echo
+            echo "$RESULT"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Rimanda il risultato a Jira
+        env:
+          JIRA_WEBHOOK_URL: ${{ secrets.JIRA_WEBHOOK_URL }}
+          JIRA_WEBHOOK_SECRET: ${{ secrets.JIRA_WEBHOOK_SECRET }}
+        run: |
+          if [ -z "$JIRA_WEBHOOK_URL" ]; then echo "Secret JIRA_WEBHOOK_URL mancante"; exit 1; fi
+          curl -sS --fail-with-body -X POST "$JIRA_WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -H "X-Automation-Webhook-Token: $JIRA_WEBHOOK_SECRET" \
+            --data @payload.json
