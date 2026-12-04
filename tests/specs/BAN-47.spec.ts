@@ -2,7 +2,8 @@ import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, vi } from 'vitest';
-import { MotivationFields, validateMotivation } from '../../src/components/ManualOutcome';
+import { MotivationFields } from '../../src/components/ManualOutcome';
+import { validateMotivation } from '../../src/lib/motivation';
 
 const feature = await loadFeature('specs/BAN-47.feature');
 const renderFields = () => renderToStaticMarkup(createElement(MotivationFields, {
@@ -74,15 +75,15 @@ describeFeature(feature, ({ Scenario, ScenarioOutline }) => {
   });
 
   Scenario('SC-8 Annullamento della modifica', ({ Given, When, Then }) => {
-    const onCancel = vi.fn();
+    let cancelled = false;
     let outcome = 'failed';
     Given('l\'operatore ha richiesto la modifica da "KO" a "OK"', () => { expect(outcome).toBe('failed'); });
     When('annulla il pop-up', () => {
-      const fields = MotivationFields({ reason: '', text: '', errors: {}, onReasonChange: vi.fn(), onTextChange: vi.fn(), onSave: () => { outcome = 'ok'; }, onCancel });
+      const fields = MotivationFields({ reason: '', text: '', errors: {}, onReasonChange: vi.fn(), onTextChange: vi.fn(), onSave: () => { outcome = 'ok'; }, onCancel: () => { cancelled = true; } });
       const children = fields.props.children as Array<{ props: { onClick?: () => void } }>;
       const buttons = children[2].props.children as Array<{ props: { onClick?: () => void } }>;
       buttons[1].props.onClick?.();
     });
-    Then('l\'esito originale resta "KO"', () => { expect(onCancel).toHaveBeenCalledOnce(); expect(outcome).toBe('failed'); });
+    Then('l\'esito originale resta "KO"', () => { expect(cancelled).toBe(true); expect(outcome).toBe('failed'); });
   });
 });
