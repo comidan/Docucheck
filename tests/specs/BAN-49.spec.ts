@@ -6,6 +6,7 @@ import { expect, vi } from 'vitest';
 import type { ManualChange } from '../../src/lib/types';
 import { mockDocuments } from '../../src/mock/documents';
 import ManualChangeHistory from '../../src/components/ManualChangeHistory';
+import EsitoBadge from '../../src/components/EsitoBadge';
 import DocumentDetail from '../../src/pages/DocumentDetail';
 
 vi.mock('react', async (importOriginal) => {
@@ -83,6 +84,8 @@ describeFeature(feature, ({ Scenario, ScenarioOutline, BeforeEachScenario }) => 
     Then('la sezione mostra il messaggio di storico vuoto', () => {
       expect(html).toContain('Nessuna modifica manuale apportata a questo documento');
       expect(html).not.toContain('<table');
+      renderDetail();
+      expect(html).toContain('Nessuna modifica manuale apportata a questo documento');
     });
   });
 
@@ -106,6 +109,10 @@ describeFeature(feature, ({ Scenario, ScenarioOutline, BeforeEachScenario }) => 
       expect(html).toContain('Respinto');
       expect(html).toContain('Errore rilevato');
       expect(html).toContain('Motivazione completa');
+      changes = [change({ autore: '  ', timestamp: 'data non disponibile' })];
+      renderHistory();
+      expect(html).toContain('N/D');
+      expect(html).toContain('data non disponibile');
     });
   });
 
@@ -133,7 +140,11 @@ describeFeature(feature, ({ Scenario, ScenarioOutline, BeforeEachScenario }) => 
 
   Scenario('SC-16 Integrità dei dati del documento principale dopo la visualizzazione dello storico', ({ Given, When, Then }) => {
     Given('il documento ha tre modifiche manuali in tempi diversi', () => {
-      changes = [change({ esitoNuovo: document.esitoGlobale ?? 'ok' }), change(), change()];
+      changes = [
+        change({ timestamp: '2026-03-03T10:00:00Z', esitoNuovo: document.esitoGlobale ?? 'ok' }),
+        change({ timestamp: '2026-03-01T10:00:00Z' }),
+        change({ timestamp: '2026-03-02T10:00:00Z' }),
+      ];
       document.modificheManuali = changes;
       snapshot = JSON.stringify(document);
     });
@@ -143,6 +154,8 @@ describeFeature(feature, ({ Scenario, ScenarioOutline, BeforeEachScenario }) => 
       expect(html).toContain(document.id);
       expect(html).toContain(document.filename);
       expect(html).toContain('Storico Modifiche Manuali');
+      expect(html).toContain(renderToStaticMarkup(createElement(EsitoBadge, { esito: document.esitoGlobale ?? 'ok' })));
+      expect(html).toContain(`>${document.esitoGlobale ?? 'ok'}</td>`);
     });
   });
 });

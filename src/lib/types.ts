@@ -49,6 +49,15 @@ export interface ExtractedFields {
   hasFraseApprovazione?: boolean;
 }
 
+export interface ManualChange {
+  timestamp: string;
+  autore?: string | null;
+  esitoPrecedente: string;
+  esitoNuovo: string;
+  motivo: string;
+  testoLibero: string;
+}
+
 export interface DocumentRecord {
   id: string;
   tipo: TipoDocumento;
@@ -61,6 +70,7 @@ export interface DocumentRecord {
   estratti: ExtractedFields;
   rules?: RuleResult[];
   esitoGlobale?: Esito;
+  modificheManuali?: ManualChange[];
 }
 
 // Made with Bob

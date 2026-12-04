@@ -8,6 +8,7 @@ import FieldExtracted from '@/components/FieldExtracted';
 import RuleRow from '@/components/RuleRow';
 import EmptyState from '@/components/EmptyState';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
+import ManualChangeHistory from '@/components/ManualChangeHistory';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -263,6 +264,7 @@ export default function DocumentDetail() {
 
           {/* Right Column - Rule Execution Panel (60%) */}
           <div className="col-span-3 space-y-6">
+            <ManualChangeHistory changes={document.modificheManuali} />
             {/* Summary Stats */}
             <Card>
               <CardContent className="pt-6">
