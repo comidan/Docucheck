@@ -76,6 +76,8 @@ Feature: BAN-58 Evidenziazione dei documenti in attesa da oltre due giorni lavor
       | non numerico    |
       | -1              |
       | mancante        |
+      | NaN             |
+      | Infinity        |
 
   @combinazioni
   Scenario Outline: SC-8 Combinazione di stato del documento e giorni di permanenza

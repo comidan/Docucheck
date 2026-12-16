@@ -3,14 +3,15 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect } from 'vitest';
 import PendingDaysAlert from '../../src/components/PendingDaysAlert';
+import type { Esito } from '../../src/lib/types';
 
 const feature = await loadFeature('specs/BAN-58.feature');
-const render = (status: string | undefined, waitingDays: unknown) =>
+const render = (status: Esito | undefined, waitingDays: unknown) =>
   renderToStaticMarkup(createElement(PendingDaysAlert, { status, waitingDays }));
 const isVisible = (html: string) => html.includes('In attesa da oltre 2 giorni');
 
 describeFeature(feature, ({ BeforeEachScenario, Scenario, ScenarioOutline }) => {
-  let status: string | undefined;
+  let status: Esito | undefined;
   let waitingDays: unknown;
   let html: string;
 
@@ -94,7 +95,12 @@ describeFeature(feature, ({ BeforeEachScenario, Scenario, ScenarioOutline }) => 
   ScenarioOutline('SC-7 Gestione di dati non validi o mancanti per il calcolo dei giorni', ({ Given, When, Then, And }, variables) => {
     Given('un documento in stato "Da verificare" con un valore di permanenza pari a <valore_invalido>', () => {
       status = 'warning';
-      waitingDays = variables.valore_invalido === '""' ? '' : variables.valore_invalido === '-1' ? -1 : variables.valore_invalido === 'mancante' ? undefined : variables.valore_invalido;
+      waitingDays = variables.valore_invalido === '""' ? ''
+        : variables.valore_invalido === '-1' ? -1
+          : variables.valore_invalido === 'mancante' ? undefined
+            : variables.valore_invalido === 'NaN' ? Number.NaN
+              : variables.valore_invalido === 'Infinity' ? Number.POSITIVE_INFINITY
+                : variables.valore_invalido;
     });
     When("l'operatore visualizza la lista documenti", () => { html = render(status, waitingDays); });
     Then('l\'evidenziazione visiva è assente', () => { expect(isVisible(html)).toBe(false); });
