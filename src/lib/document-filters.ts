@@ -43,6 +43,16 @@ const outcomeLabels: Record<string, string> = {
   not_applicable: 'N/A',
 };
 
+function waitingGroup(doc: DocumentRecord): number {
+  const days = doc.giorniAttesa;
+  if (typeof days !== 'number' || !Number.isFinite(days) || days < 0) return 2;
+  return days > 2 ? 0 : 1;
+}
+
+export function isPriorityDocument(doc: DocumentRecord): boolean {
+  return waitingGroup(doc) === 0;
+}
+
 export function filterDocuments(
   documents: DocumentRecord[],
   filters: { esito: string | null; searchQuery: string; tipo: TipoDocumento | null; periodo: string | null },
@@ -64,7 +74,7 @@ export function filterDocuments(
     (!filters.periodo || doc.periodo === filters.periodo) &&
     (!filters.esito || doc.esitoGlobale === filters.esito) &&
     (!query || doc.id.toLowerCase().includes(query) || doc.filename.toLowerCase().includes(query)),
-  );
+  ).sort((a, b) => waitingGroup(a) - waitingGroup(b));
   return {
     documents: result,
     error,

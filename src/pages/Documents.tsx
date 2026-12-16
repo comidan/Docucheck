@@ -35,7 +35,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import type { DocumentRecord, Esito, TipoDocumento } from '@/lib/types';
-import { detailUrl, filterDocuments, readFilters, updateFilters } from '@/lib/document-filters';
+import { detailUrl, filterDocuments, isPriorityDocument, readFilters, updateFilters } from '@/lib/document-filters';
 import { formatDate } from '@/lib/utils';
 import { mockDocuments } from '@/mock/documents';
 
@@ -316,6 +316,11 @@ export default function Documents() {
                               </TooltipTrigger>
                               <TooltipContent>{doc.filename}</TooltipContent>
                             </Tooltip>
+                            {isPriorityDocument(doc) && (
+                              <span className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                                Prioritario
+                              </span>
+                            )}
                           </TableCell>
                           <TableCell>
                             <DocumentTypeBadge tipo={doc.tipo} />

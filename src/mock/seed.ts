@@ -2,6 +2,7 @@ import type { DocumentRecord, ExtractedFields, TipoDocumento } from '@/lib/types
 
 type SeedTemplate = {
   id: string;
+  giorniAttesa?: number;
   tipo: TipoDocumento;
   periodo: string;
   dataElaborazione: string;
@@ -14,6 +15,7 @@ type SeedTemplate = {
 const documentTemplates: SeedTemplate[] = [
   {
     id: 'DOC-2025-Q1-EXAMPLE-001',
+    giorniAttesa: 1,
     tipo: 'ec_capitale',
     periodo: 'Q1 2026',
     dataElaborazione: '2026-04-25T10:30:00Z',
@@ -40,6 +42,7 @@ const documentTemplates: SeedTemplate[] = [
   },
   {
     id: 'DOC-2025-Q4-EXAMPLE-SCALARE',
+    giorniAttesa: 3,
     tipo: 'ec_scalare',
     periodo: 'Q4 2025',
     dataElaborazione: '2026-01-15T14:20:00Z',

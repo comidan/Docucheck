@@ -60,6 +60,7 @@ export interface ManualChange {
 
 export interface DocumentRecord {
   id: string;
+  giorniAttesa?: number;
   tipo: TipoDocumento;
   periodo: string;
   dataElaborazione: string;
