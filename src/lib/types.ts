@@ -70,6 +70,7 @@ export interface DocumentRecord {
   estratti: ExtractedFields;
   rules?: RuleResult[];
   esitoGlobale?: Esito;
+  giorniAttesaVerifica?: number;
   modificheManuali?: ManualChange[];
 }
 

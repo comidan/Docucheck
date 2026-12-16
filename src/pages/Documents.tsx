@@ -11,6 +11,7 @@ import LowConfidenceAlert from '@/components/LowConfidenceAlert';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
 import OutcomeFilter, { type OutcomeFilterValue } from '@/components/OutcomeFilter';
 import PageHeader from '@/components/layout/PageHeader';
+import ReviewStatusIndicator from '@/components/ReviewStatusIndicator';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -36,6 +37,7 @@ import {
 } from '@/components/ui/tooltip';
 import type { DocumentRecord, Esito, TipoDocumento } from '@/lib/types';
 import { detailUrl, filterDocuments, readFilters, updateFilters } from '@/lib/document-filters';
+import { getDocumentOutcome } from '@/lib/document-outcomes';
 import { formatDate } from '@/lib/utils';
 import { mockDocuments } from '@/mock/documents';
 
@@ -111,7 +113,13 @@ export default function Documents() {
   }, [search]);
 
   const result = useMemo(
-    () => filterDocuments(mockDocuments, { tipo, periodo, esito, searchQuery }),
+    () => filterDocuments(
+      mockDocuments.map((doc) => ({
+        ...doc,
+        esitoGlobale: getDocumentOutcome(doc.id, doc.esitoGlobale),
+      })),
+      { tipo, periodo, esito, searchQuery },
+    ),
     [tipo, periodo, esito, searchQuery],
   );
   const filteredDocuments = result.documents;
@@ -298,7 +306,7 @@ export default function Documents() {
                       const rulesTone = getRulesTone(rulesStats.passed, rulesStats.total);
 
                       return (
-                        <TableRow key={doc.id}>
+                        <TableRow key={doc.id} className={doc.esitoGlobale === 'warning' ? 'bg-amber-50/60' : undefined}>
                           <TableCell>
                             <Link
                               to={detailUrl(doc.id, searchParams)}
@@ -338,7 +346,13 @@ export default function Documents() {
                             </span>
                           </TableCell>
                           <TableCell>
-                            {doc.esitoGlobale && <EsitoBadge esito={doc.esitoGlobale} showIcon />}
+                            <div>
+                              {doc.esitoGlobale && <EsitoBadge esito={doc.esitoGlobale} showIcon />}
+                              <ReviewStatusIndicator
+                                esito={doc.esitoGlobale}
+                                giorniAttesaVerifica={doc.giorniAttesaVerifica}
+                              />
+                            </div>
                           </TableCell>
                           <TableCell className="text-right">
                             <Link

@@ -18,6 +18,7 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import type { RuleResult, ExtractedFields } from '@/lib/types';
 import { listUrl } from '@/lib/document-filters';
+import { getDocumentOutcome, setDocumentOutcome } from '@/lib/document-outcomes';
 
 // Field labels mapping
 const fieldLabels: Record<string, string> = {
@@ -186,7 +187,11 @@ export default function DocumentDetail() {
                     <div className="flex items-center gap-2 mt-2">
                       <DocumentTypeBadge tipo={document.tipo} />
                     </div>
-                    <ManualOutcome key={document.id} initialOutcome={document.esitoGlobale || 'ok'} />
+                    <ManualOutcome
+                      key={document.id}
+                      initialOutcome={getDocumentOutcome(document.id, document.esitoGlobale) ?? 'ok'}
+                      onOutcomeChange={(outcome) => setDocumentOutcome(document.id, outcome)}
+                    />
                   </div>
                   <FileText className="w-8 h-8 text-slate-400 flex-shrink-0 ml-4" />
                 </div>
