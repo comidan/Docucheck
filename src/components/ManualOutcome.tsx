@@ -55,7 +55,13 @@ export function MotivationFields({ reason, text, errors, onReasonChange, onTextC
   );
 }
 
-export default function ManualOutcome({ initialOutcome }: { initialOutcome: Esito }) {
+export default function ManualOutcome({
+  initialOutcome,
+  onOutcomeChange,
+}: {
+  initialOutcome: Esito;
+  onOutcomeChange?: (outcome: Esito) => void;
+}) {
   const [outcome, setOutcome] = useState(initialOutcome);
   const [pending, setPending] = useState<Esito | null>(null);
   const [reason, setReason] = useState('');
@@ -72,8 +78,9 @@ export default function ManualOutcome({ initialOutcome }: { initialOutcome: Esit
   const save = () => {
     const nextErrors = validateMotivation(reason, text);
     setErrors(nextErrors);
-    if (nextErrors.reason || nextErrors.text || !pending) return;
+    if (nextErrors.reason || nextErrors.text || !pending || !['ok', 'warning', 'failed', 'not_applicable'].includes(pending)) return;
     setOutcome(pending);
+    onOutcomeChange?.(pending);
     cancel();
   };
 
