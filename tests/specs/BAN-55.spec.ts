@@ -83,6 +83,9 @@ describeFeature(feature, ({ Scenario, ScenarioOutline, BeforeEachScenario }) => 
   Scenario('SC-7 Le festività infrasettimanali sono giorni lavorativi ordinari', ({ Given, When, Then }) => {
     Given('un documento Da verificare da mercoledì 24 dicembre 2025 alle 09:00', () => { start = new Date('2025-12-24T09:00:00Z'); });
     When('il calcolo avviene giovedì 25 dicembre 2025 alle 09:00', () => { end = new Date('2025-12-25T09:00:00Z'); calculate(); });
-    Then('risultano 1 giorni lavorativi', () => { expect(result).toBe(1); });
+    Then('risultano 1 giorni lavorativi', () => {
+      expect(result).toBe(1);
+      expect(calculateWaitingBusinessDays('warning', new Date('2025-12-25T09:00:00Z'), new Date('2025-12-26T09:00:00Z'))).toBe(1);
+    });
   });
 });
