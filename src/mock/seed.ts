@@ -8,6 +8,7 @@ type SeedTemplate = {
   filename: string;
   pagine: number;
   docuflowConfidence: number;
+  giorniInAttesa?: number;
   estratti: ExtractedFields;
 };
 
@@ -628,6 +629,7 @@ const documentTemplates: SeedTemplate[] = [
     filename: 'EC_SCALARE_2025_000204.pdf',
     pagine: 6,
     docuflowConfidence: 0.97,
+    giorniInAttesa: 3,
     estratti: {
       dataEstratto: '31/12/2025',
       comunicazioneN: 1,

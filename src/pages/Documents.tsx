@@ -10,6 +10,7 @@ import FilterSummary from '@/components/FilterSummary';
 import LowConfidenceAlert from '@/components/LowConfidenceAlert';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
 import OutcomeFilter, { type OutcomeFilterValue } from '@/components/OutcomeFilter';
+import PendingDaysAlert from '@/components/PendingDaysAlert';
 import PageHeader from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -339,6 +340,7 @@ export default function Documents() {
                           </TableCell>
                           <TableCell>
                             {doc.esitoGlobale && <EsitoBadge esito={doc.esitoGlobale} showIcon />}
+                            <PendingDaysAlert status={doc.esitoGlobale} waitingDays={doc.giorniInAttesa} />
                           </TableCell>
                           <TableCell className="text-right">
                             <Link
